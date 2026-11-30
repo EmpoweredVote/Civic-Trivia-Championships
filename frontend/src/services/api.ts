@@ -1,5 +1,5 @@
 import { useAuthStore } from '../store/authStore';
-import { exchangeRefreshToken } from './accountsApi';
+import { sessionFromCookie } from './accountsApi';
 
 // Local dev with no VITE_API_URL uses the same-origin /ctc proxy in
 // vite.config.ts (live data, no keys). Builds set VITE_API_URL.
@@ -34,22 +34,31 @@ export async function apiRequest<T>(
 
   const response = await fetch(API_URL + url, mergedOptions);
 
-  // Handle 401 with automatic token refresh using localStorage-based refresh token.
-  // Uses exchangeRefreshToken from accountsApi (not cookie-based).
+  // Handle 401: ask the accounts API's httpOnly session cookie for a fresh
+  // access token (audit F6-04 — this page never holds the refresh token).
   if (response.status === 401 && !isRefreshing) {
     isRefreshing = true;
 
     try {
-      const refreshResult = await exchangeRefreshToken();
+      const session = await sessionFromCookie();
 
-      if (refreshResult) {
-        const { access_token: newToken, refresh_token: newRefresh, user } = refreshResult;
+      if (session.status === 'unavailable') {
+        // Server or network trouble: the session may be fine. Do not sign out.
+        throw { error: 'Session check unavailable' };
+      }
 
-        // Store new refresh token
-        localStorage.setItem('ev_refresh_token', newRefresh);
+      if (session.status === 'authenticated') {
+        const newToken = session.access_token;
+        const { user, tier, displayName } = useAuthStore.getState();
 
-        // Update store with new access token
-        useAuthStore.getState().setAuth(newToken, user);
+        // Update store with the new access token. The person has not changed,
+        // so keep the tier and name already resolved.
+        if (user) {
+          useAuthStore.getState().setAuth(newToken, user, {
+            tier: tier ?? undefined,
+            displayName: displayName ?? undefined,
+          });
+        }
 
         // Retry the original request with the new token
         const retryOptions: RequestInit = {

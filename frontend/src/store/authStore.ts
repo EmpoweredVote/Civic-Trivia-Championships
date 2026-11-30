@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { identify, reset } from '@empoweredvote/analytics';
 import type { AccountsUser, Tier } from '../types/auth';
+import { purgeLegacyRefreshToken } from '../services/accountsApi';
 
 interface AuthStore {
   accessToken: string | null;
@@ -54,7 +55,9 @@ export const useAuthStore = create<AuthStore>((set) => ({
   },
 
   clearAuth: () => {
-    localStorage.removeItem('ev_refresh_token');
+    // No refresh token is stored any more (audit F6-04); this only clears one
+    // an older build may have left behind.
+    purgeLegacyRefreshToken();
     // Drop the PostHog identity so a shared device doesn't blend two people.
     // Covers every logout path (explicit logout, refresh failure, cross-app sync).
     reset();
