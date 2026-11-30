@@ -41,74 +41,63 @@ export async function accountsApiFetch<T>(
 }
 
 /**
- * Exchange a stored refresh token for a new access token.
- * Reads refresh token from localStorage key 'ev_refresh_token'.
+ * ⚠ THE REFRESH TOKEN IS NEVER HELD BY THIS PAGE (security audit F6-04).
  *
- * Uses Supabase native token refresh endpoint directly, which works for any
- * Supabase JWT regardless of which Express service issued the original tokens.
+ * It used to live in localStorage as `ev_refresh_token`, where any script on
+ * this origin could copy it — and a refresh token outlives the access token by
+ * weeks. The accounts API already keeps it in an httpOnly cookie
+ * (`ev_session`, or `ev_wos_session` for a WorkOS sign-in) that no script can
+ * read, and `/api/auth/session` trades that cookie for a fresh access token.
+ * So the page keeps only the short-lived access token, in memory, and asks
+ * the cookie for a new one on reload and on a 401.
  *
- * Returns null if no refresh token is stored or if refresh fails.
- * On failure, removes the stale refresh token from localStorage.
+ * This key is removed on start-up so a token stored by an older build does
+ * not linger in the browser.
  */
-export async function exchangeRefreshToken(): Promise<{
-  access_token: string;
-  refresh_token: string;
-  expires_in: number;
-  user: AccountsUser;
-} | null> {
-  const refreshToken = localStorage.getItem('ev_refresh_token');
+export const LEGACY_REFRESH_TOKEN_KEY = 'ev_refresh_token';
 
-  if (!refreshToken) {
-    return null;
-  }
-
-  // Try Supabase native refresh endpoint first. The accounts API issues
-  // standard Supabase JWTs, so the Supabase Auth endpoint accepts them directly.
-  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || ACCOUNTS_API_URL;
-  const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
-
+export function purgeLegacyRefreshToken(): void {
   try {
-    const response = await fetch(
-      `${supabaseUrl}/auth/v1/token?grant_type=refresh_token`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          apikey: supabaseAnonKey,
-        },
-        body: JSON.stringify({ refresh_token: refreshToken }),
-      }
-    );
-
-    if (!response.ok) {
-      localStorage.removeItem('ev_refresh_token');
-      return null;
-    }
-
-    const data = await response.json();
-
-    // Supabase native refresh returns user with id, email but may not include tier.
-    // Map to AccountsUser shape — tier defaults to 'inform' and will be
-    // resolved on the next GET /api/account/me call (e.g., Profile page).
-    const user: AccountsUser = {
-      id: data.user?.id || '',
-      email: data.user?.email || '',
-      tier: (data.user?.user_metadata?.tier as AccountsUser['tier']) || 'inform',
-    };
-
-    const newRefreshToken: string = data.refresh_token;
-    localStorage.setItem('ev_refresh_token', newRefreshToken);
-
-    return {
-      access_token: data.access_token,
-      refresh_token: newRefreshToken,
-      expires_in: data.expires_in || 3600,
-      user,
-    };
+    localStorage.removeItem(LEGACY_REFRESH_TOKEN_KEY);
   } catch {
-    localStorage.removeItem('ev_refresh_token');
-    return null;
+    // Storage can be unavailable (private mode, blocked site data); nothing to purge then.
   }
+}
+
+/** Read `sub` and `email` from a JWT without verifying it (the API verifies). */
+function userFromAccessToken(accessToken: string): AccountsUser {
+  try {
+    const part = accessToken.split('.')[1] ?? '';
+    const json = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/')));
+    return { id: json.sub || '', email: json.email || '', tier: 'inform' };
+  } catch {
+    return { id: '', email: '', tier: 'inform' };
+  }
+}
+
+/**
+ * Restore a signed-in session from the accounts cookie.
+ * Returns the access token and the user, or null when there is no session.
+ * The profile is fetched for the authoritative tier and name; if that call
+ * fails the user is read from the token itself, with tier 'inform'.
+ */
+export async function restoreSession(): Promise<{
+  access_token: string;
+  user: AccountsUser;
+  profile: AccountProfile | null;
+} | null> {
+  const session = await sessionFromCookie();
+  if (session.status !== 'authenticated') return null;
+  let profile: AccountProfile | null = null;
+  try {
+    profile = await fetchAccountProfile(session.access_token);
+  } catch {
+    profile = null;
+  }
+  const user: AccountsUser = profile
+    ? { id: profile.id, email: profile.email, tier: profile.tier }
+    : userFromAccessToken(session.access_token);
+  return { access_token: session.access_token, user, profile };
 }
 
 /**
@@ -123,47 +112,48 @@ export async function fetchAccountProfile(accessToken: string): Promise<AccountP
   });
 }
 
+export type CookieSession =
+  | { status: 'authenticated'; access_token: string }
+  | { status: 'signed_out' }
+  | { status: 'unavailable' };
+
 /**
- * Silent SSO session check. Reads the ev_session httpOnly cookie
- * (set by accounts.empowered.vote on login) and exchanges it for tokens.
- * Returns null if no cookie exists or exchange fails.
+ * Trade the accounts API's httpOnly session cookie for a fresh access token.
  *
- * Uses raw fetch with credentials: 'include' — the existing accountsApiFetch
- * wrapper explicitly omits credentials (Bearer-only), so we bypass it here.
+ * - `authenticated`: a new access token. Any refresh token in the reply is
+ *   ignored on purpose — the cookie already holds it, rotated by the server.
+ * - `signed_out`: 401, no session or a revoked one.
+ * - `unavailable`: the server or network failed. The session may well be fine,
+ *   so a caller must not sign the visitor out on this.
+ *
+ * Uses raw fetch with credentials: 'include' — accountsApiFetch omits
+ * credentials (Bearer-only), so this bypasses it.
  */
-export async function ssoSessionCheck(): Promise<{
-  access_token: string;
-  refresh_token: string;
-} | null> {
+export async function sessionFromCookie(): Promise<CookieSession> {
   const url = `${ACCOUNTS_API_URL}/api/auth/session`;
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 3000);
 
-  try {
-    const res = await fetch(url, {
-      credentials: 'include',
-      signal: controller.signal,
-    });
-    clearTimeout(timeoutId);
-
-    if (res.status === 401) return null;
-    if (res.ok) return res.json();
-
-    // 5xx: retry once after 1s (with its own 3s timeout)
-    await new Promise((r) => setTimeout(r, 1000));
-    const retryController = new AbortController();
-    const retryTimeoutId = setTimeout(() => retryController.abort(), 3000);
+  const attempt = async (): Promise<CookieSession | 'retry'> => {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 3000);
     try {
-      const retry = await fetch(url, { credentials: 'include', signal: retryController.signal });
-      clearTimeout(retryTimeoutId);
-      if (!retry.ok) return null;
-      return retry.json();
+      const res = await fetch(url, { credentials: 'include', signal: controller.signal });
+      if (res.status === 401) return { status: 'signed_out' };
+      if (!res.ok) return 'retry';
+      const body = (await res.json()) as { access_token?: string };
+      return body.access_token
+        ? { status: 'authenticated', access_token: body.access_token }
+        : { status: 'signed_out' };
     } catch {
-      clearTimeout(retryTimeoutId);
-      return null;
+      return 'retry';
+    } finally {
+      clearTimeout(timeoutId);
     }
-  } catch {
-    clearTimeout(timeoutId);
-    return null;
-  }
+  };
+
+  const first = await attempt();
+  if (first !== 'retry') return first;
+  // 5xx or network error: retry once after 1s.
+  await new Promise((r) => setTimeout(r, 1000));
+  const second = await attempt();
+  return second === 'retry' ? { status: 'unavailable' } : second;
 }

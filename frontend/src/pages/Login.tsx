@@ -28,7 +28,6 @@ export function Login() {
 
     try {
       const response = await authService.login({ email, password });
-      localStorage.setItem('ev_refresh_token', response.refresh_token);
       setAuth(response.access_token, response.user);
       fetchAccountProfile(response.access_token)
         .then((profile) => useAuthStore.getState().setDisplayName(profile.display_name))
