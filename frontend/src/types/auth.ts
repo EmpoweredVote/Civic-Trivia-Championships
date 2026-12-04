@@ -4,10 +4,18 @@ export interface AccountsUser {
   id: string;
   email: string;
   tier: Tier;
+  /**
+   * The id for PostHog identify(): /api/account/me analytics_id, an HMAC of the
+   * account id made by the accounts API (ev-cto P10-02). Never identify with `id`.
+   * Absent until the profile is read; absent = no identify.
+   */
+  analyticsId?: string | null;
 }
 
 export interface AccountProfile {
   id: string;
+  /** HMAC of the account id for PostHog identify(); null when the API has no secret. */
+  analytics_id?: string | null;
   email: string;
   display_name: string;
   avatar_url: string | null;
