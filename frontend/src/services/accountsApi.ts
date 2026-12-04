@@ -95,7 +95,7 @@ export async function restoreSession(): Promise<{
     profile = null;
   }
   const user: AccountsUser = profile
-    ? { id: profile.id, email: profile.email, tier: profile.tier }
+    ? { id: profile.id, email: profile.email, tier: profile.tier, analyticsId: profile.analytics_id ?? null }
     : userFromAccessToken(session.access_token);
   return { access_token: session.access_token, user, profile };
 }

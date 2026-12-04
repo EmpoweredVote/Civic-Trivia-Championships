@@ -22,6 +22,7 @@ interface AuthStore {
   setTier: (tier: Tier) => void;
   setTierResolved: (resolved: boolean) => void;
   setAdminStatus: (isAdmin: boolean, isSuperAdmin: boolean) => void;
+  setAnalyticsId: (analyticsId: string | null | undefined) => void;
 }
 
 export const useAuthStore = create<AuthStore>((set) => ({
@@ -37,11 +38,12 @@ export const useAuthStore = create<AuthStore>((set) => ({
   isSuperAdmin: false,
 
   setAuth: (token: string, user: AccountsUser, extras?: { tier?: Tier; displayName?: string }) => {
-    // Stitch this person across every EV app via the Connected Account UUID
-    // (see @empoweredvote/analytics identity model). Covers every login path
-    // (interactive login, silent restore, token refresh).
-    if (user.id) {
-      identify(user.id);
+    // Stitch this person across every EV app with analyticsId, never the
+    // account id (ev-cto P10-02). Covers every login path that carries the
+    // profile (silent restore, token refresh); interactive login reads the
+    // profile afterwards and calls setAnalyticsId. No analyticsId = no identify.
+    if (user.analyticsId) {
+      identify(user.analyticsId);
     }
     set({
       accessToken: token,
@@ -73,6 +75,12 @@ export const useAuthStore = create<AuthStore>((set) => ({
       isAdmin: false,
       isSuperAdmin: false,
     });
+  },
+
+  setAnalyticsId: (analyticsId) => {
+    if (!analyticsId) return;
+    identify(analyticsId);
+    set((state) => (state.user ? { user: { ...state.user, analyticsId } } : {}));
   },
 
   setLoading: (loading: boolean) =>

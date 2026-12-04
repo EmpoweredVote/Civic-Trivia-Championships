@@ -30,7 +30,10 @@ export function Login() {
       const response = await authService.login({ email, password });
       setAuth(response.access_token, response.user);
       fetchAccountProfile(response.access_token)
-        .then((profile) => useAuthStore.getState().setDisplayName(profile.display_name))
+        .then((profile) => {
+          useAuthStore.getState().setDisplayName(profile.display_name);
+          useAuthStore.getState().setAnalyticsId(profile.analytics_id);
+        })
         .catch(() => {});
       if (from && from.startsWith('/')) {
         navigate(from);
