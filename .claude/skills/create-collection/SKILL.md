@@ -272,8 +272,12 @@ This is the core of the skill. You will write **80–100 high-quality civic triv
 
 1. **Question text** — Stands alone, no "in this city" ambiguity. Clear, specific, factual.
 2. **4 answer options** — All must be real, plausible alternatives. No obviously wrong distractors. No addresses or phone numbers.
+
+   **For NUMERIC options, do not bracket the true value every time.** Bracketing feels like good practice per question, and as a habit it is an exploit: it parks the answer in the middle of the sorted four, so "sort the numbers and pick the 2nd" wins with no knowledge. Roughly **half** of numeric answers should sit at an extreme — all distractors above, or all below. `audit-collection-readiness.ts` measures this ("At an extreme", healthy ~50%); `QuestionSchema` cannot see it, because no single question is wrong. This is a **separate axis from answer position**, and rotating positions only masks it. Seen for real on `vacaville-ca`: a first draft bracketed every numeric question and scored 52.4% for a blind guesser.
 3. **Correct answer** — 0-indexed (0=A, 1=B, 2=C, 3=D).
-4. **Explanation** — Must start with `"According to [source name], ..."`. Cite the specific Wikipedia article or source.
+4. **Explanation** — **Must NOT start with `"According to ..."`, `"Per ..."`, `"Source: ..."`, `"As reported by ..."` or `"Citing ..."`.** `QuestionSchema` rejects those openers (`ATTRIBUTION_OPENER` in `question-schema.ts`), so a question that opens with one fails validation and never reaches the database. Start with the fact itself; attribution belongs in `source.url`. The regex is anchored at the start only, so a mid-sentence "according to" is fine.
+
+   > This rule used to say the opposite, and said it until 2026-12-10. The opener was stripped bank-wide on 2026-09-29 (1,978 → 0) and the generator prompts were fixed on 2026-10-11, but **this skill was a third prompt that nobody updated** — so anyone following it literally wrote 100 questions that all failed. If you find another instruction here that the code contradicts, trust the code and assume the same sweep missed it.
 5. **Difficulty mix** — ~40% easy, ~40% medium, ~20% hard.
 6. **Topic distribution** — Follow the percentages you defined in Step 2. For 90 questions: multiply each % by 0.9 to get target counts.
 7. **External IDs** — Format: `[slug]_0001`, `[slug]_0002`, etc. (four digits). Sequential, no gaps. (Legacy prefix-based collections use `[prefix]-001`, `[prefix]-002`, three digits — do not use that format for a new collection.)
@@ -311,7 +315,7 @@ INSERT INTO trivia.questions (
   'Question text here?',
   '["Option A", "Option B", "Option C", "Option D"]',
   0,
-  'According to Wikipedia''s article on [City], ...',
+  'The fact itself, stated plainly, then the context that makes it stick.',
   'easy',
   [topic_id],
   '{"name": "Wikipedia", "url": "https://en.wikipedia.org/wiki/[City]"}',
