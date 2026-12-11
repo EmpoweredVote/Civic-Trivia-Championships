@@ -99,6 +99,17 @@ export const BANNER_CREDITS: BannerCredit[] = [
       'https://commons.wikimedia.org/wiki/File:Pl23_wea03453_-_Mauna_Loa_Observatory_in_2006.jpg',
     attributionRequired: false,
   },
+  {
+    slug: 'vacaville-ca',
+    collection: 'Vacaville, CA',
+    title: 'Peña Adobe, Vacaville — built 1842, the city’s oldest standing building',
+    author: 'Brian Irwin',
+    license: 'CC BY-SA 3.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0',
+    sourceUrl:
+      'https://commons.wikimedia.org/wiki/File:Pena_Adobe_-_Vacaville,_CA.JPG',
+    attributionRequired: true,
+  },
 ];
 
 /** Credits the licence obliges us to display. */

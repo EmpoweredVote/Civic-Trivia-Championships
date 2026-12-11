@@ -529,4 +529,16 @@ export const collectionsData: NewCollection[] = [
     isActive: false,
     sortOrder: 44
   },
+  {
+    name: 'Vacaville, CA',
+    slug: 'vacaville-ca',
+    description: 'Nut Tree country knows its civics — do you?',
+    localeCode: 'en-US',
+    localeName: 'Vacaville, California',
+    iconIdentifier: 'flag-ca',
+    themeColor: '#6B4226',
+    tier: 'city',
+    isActive: false,
+    sortOrder: 45
+  },
 ];
