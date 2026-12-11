@@ -18,6 +18,7 @@ essentials repo's `src/lib/buildingImages.js`.
 | `bend-or.jpg` | [Downtown Bend - view of Pilot Butte](https://commons.wikimedia.org/wiki/File:Downtown_Bend_-_view_of_Pilot_Butte.jpg) | UpdateNerd | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | No obligation. |
 | `world-news.jpg` | [United Nations General Assembly 2024](https://commons.wikimedia.org/wiki/File:United_Nations_General_Assembly_2024.jpg) | Mojnsen | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | Credit required. ShareAlike — **downscaled only, not cropped**; the hall is symmetrical so the centre crop needs no help. Do not crop or composite without relicensing the result. |
 | `climate-change.jpg` | [Mauna Loa Observatory in 2006](https://commons.wikimedia.org/wiki/File:Pl23_wea03453_-_Mauna_Loa_Observatory_in_2006.jpg) | Forrest M. Mims III, NOAA Photo Library | Public domain | No obligation. Cropped to recentre the observatory and trim empty sky — public domain, so the derivative carries no licence. |
+| `vacaville-ca.jpg` | [Pena Adobe - Vacaville, CA](https://commons.wikimedia.org/wiki/File:Pena_Adobe_-_Vacaville,_CA.JPG) | Brian Irwin | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | Credit required. ShareAlike — **downscaled only (2000→1600px), not cropped**; the adobe is horizontally centred and survives the 1.1:1 card crop with the roof, wall and stair all in frame. Do not crop or composite without relicensing the result. |
 
 Banners predating this file have no recorded provenance.
 
