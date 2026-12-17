@@ -1,5 +1,7 @@
 # Civic Trivia Championship — working notes
 
+Load the ev-primer skill before writing code; use ev-designer for any UI work.
+
 ## How changes land (Chris, 2026-09-17)
 
 **Everything goes through a pull request — docs and CLAUDE.md included.** Not just
