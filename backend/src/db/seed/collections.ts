@@ -541,4 +541,16 @@ export const collectionsData: NewCollection[] = [
     isActive: false,
     sortOrder: 45
   },
+  {
+    name: 'Culver City, CA',
+    slug: 'culver-city-ca',
+    description: 'Oz was built here — but can you handle Culver City civics?',
+    localeCode: 'en-US',
+    localeName: 'Culver City, California',
+    iconIdentifier: 'flag-ca',
+    themeColor: '#8C1D2C',
+    tier: 'city',
+    isActive: false,
+    sortOrder: 46
+  },
 ];

@@ -110,6 +110,16 @@ export const BANNER_CREDITS: BannerCredit[] = [
       'https://commons.wikimedia.org/wiki/File:Pena_Adobe_-_Vacaville,_CA.JPG',
     attributionRequired: true,
   },
+  {
+    slug: 'culver-city-ca',
+    collection: 'Culver City, CA',
+    title: 'Culver Theater, Culver City — the neon marquee in 1977',
+    author: 'John Margolies',
+    license: 'Public domain (no known restrictions)',
+    licenseUrl: 'https://www.loc.gov/rr/print/res/723_marg.html',
+    sourceUrl: 'https://www.loc.gov/item/2017707853/',
+    attributionRequired: false,
+  },
 ];
 
 /** Credits the licence obliges us to display. */
