@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BobitField } from '../../components/bobbits/BobitField';
-import type { FieldFigure, FieldProp } from '../../components/bobbits/fieldGeometry';
-import { figColor } from '../../components/bobbits/rigExtras';
+import { BobitField } from '../../components/bobits/BobitField';
+import type { FieldFigure, FieldProp } from '../../components/bobits/fieldGeometry';
+import { figColor } from '../../components/bobits/rigExtras';
 import { useAuthStore } from '../../store/authStore';
 import { createLocalProgressStore, createServerProgressStore } from './bobitProgress';
 import type { BobitProgressStore } from './bobitProgress';
@@ -286,6 +286,7 @@ export function RecapCrowd({ slug, darkMode, isMobile, newBobitIds }: RecapCrowd
         propsFor={propsFor}
         height={band.height}
         interactive
+        crowd
       />
       {overflow > 0 && (
         <span

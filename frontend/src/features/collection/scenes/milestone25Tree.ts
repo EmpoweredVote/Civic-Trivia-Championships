@@ -1,4 +1,4 @@
-import { SMOKE_PURPLE } from '../../../components/bobbits/rigExtras';
+import { SMOKE_PURPLE } from '../../../components/bobits/rigExtras';
 import type { Scene } from './types';
 
 /**

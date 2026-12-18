@@ -3,7 +3,7 @@ import {
   slotPosition, rowsFor, CROWD_CAP, bandFor, stageBounds, agentPlacement, wanderCastFor,
   HEADROOM_UNITS, overlayOffset, overlayHeightFor,
 } from '../crowdLayout';
-import { MIN_SEPARATION } from '../../../components/bobbits/wanderReducer';
+import { MIN_SEPARATION } from '../../../components/bobits/wanderReducer';
 
 const band = { width: 1000, height: 90, scale: 0.22 };
 

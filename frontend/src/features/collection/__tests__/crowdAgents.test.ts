@@ -6,7 +6,7 @@ import {
 } from '../crowdAgents';
 import type { AgentOpts, AgentState } from '../crowdAgents';
 import { bandFor, CROWD_CAP } from '../crowdLayout';
-import type { Rand } from '../../../components/bobbits/wanderReducer';
+import type { Rand } from '../../../components/bobits/wanderReducer';
 
 function seq(values: number[]): Rand {
   let i = 0;

@@ -50,6 +50,7 @@ const CANVAS_METHODS = [
   'fill', 'stroke', 'clip', 'translate', 'rotate', 'scale', 'transform', 'setTransform',
   'resetTransform', 'drawImage', 'fillText', 'strokeText', 'setLineDash', 'createLinearGradient',
   'createRadialGradient', 'createPattern', 'measureText', 'getImageData', 'putImageData',
+  'getTransform',
 ] as const;
 
 function makeContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
@@ -68,6 +69,8 @@ function makeContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
         return { addColorStop: () => {} };
       }
       if (method === 'getImageData') return { data: new Uint8ClampedArray(4) };
+      // The Bobit engine copies the transform onto its offscreen layer.
+      if (method === 'getTransform') return { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
       return undefined;
     };
   }

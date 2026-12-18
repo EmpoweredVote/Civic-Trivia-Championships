@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { CollectionSummary } from '../types';
 import { CollectionCard } from './CollectionCard';
 import { useTheme } from '../../../hooks/useTheme';
-import { BobbitCivicFactSitter } from '../../../components/bobbits/BobbitCivicFactSitter';
+import { BobitCivicFactSitter } from '../../../components/bobits/BobitCivicFactSitter';
 import { isFeatured, sortByTierThenName, sortFeaturedFirst } from '../featuredOrder';
 
 const TIER_SECTIONS: { tier: CollectionSummary['tier']; label: string }[] = [
@@ -189,7 +189,7 @@ export function CollectionPicker({
           width: '100%', boxSizing: 'border-box' as const,
           marginBottom: 24,
         }}>
-          {isPreview && <BobbitCivicFactSitter darkMode={darkMode} />}
+          {isPreview && <BobitCivicFactSitter darkMode={darkMode} />}
           <SearchIcon color={placeholderColor} />
           <input
             type="text"

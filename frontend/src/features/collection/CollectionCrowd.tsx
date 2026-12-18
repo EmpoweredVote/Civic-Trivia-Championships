@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { BobitField } from '../../components/bobbits/BobitField';
-import type { FieldFigure, FieldProp, FieldEffect } from '../../components/bobbits/fieldGeometry';
+import { BobitField } from '../../components/bobits/BobitField';
+import type { FieldFigure, FieldProp, FieldEffect } from '../../components/bobits/fieldGeometry';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useWindowSize } from '../../hooks/useWindowSize';
 import { useAuthStore } from '../../store/authStore';
@@ -40,8 +40,8 @@ import {
   nearestAgent, assignPerch, assignJob, releaseJob,
 } from './crowdAgents';
 import type { AgentState, Activity } from './crowdAgents';
-import type { Surface } from '../../components/bobbits/fieldGeometry';
-import type { Rand } from '../../components/bobbits/wanderReducer';
+import type { Surface } from '../../components/bobits/fieldGeometry';
+import type { Rand } from '../../components/bobits/wanderReducer';
 import type { CrowdBand } from './crowdLayout';
 
 interface CollectionCrowdProps {
@@ -827,6 +827,7 @@ export function CollectionCrowd({
         effectsFor={effectsFor}
         height={height}
         interactive
+        crowd
         repaintKey={repaintKey}
         /* The band joins the positioned layer, LAST, so the crowd paints in front of the
            tableau and the floor line.

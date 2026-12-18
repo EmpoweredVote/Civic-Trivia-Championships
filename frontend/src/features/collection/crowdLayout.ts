@@ -1,4 +1,4 @@
-import { MIN_SEPARATION } from '../../components/bobbits/wanderReducer';
+import { MIN_SEPARATION } from '../../components/bobits/wanderReducer';
 
 /**
  * Maximum figures rendered at once.

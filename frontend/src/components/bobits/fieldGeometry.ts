@@ -1,4 +1,10 @@
-import type { DrawOpts, AnimVars } from './leremyRig';
+import type { AnimVars, DrawOpts } from '@empoweredvote/ev-ui/bobit';
+
+/**
+ * A pose variant: which arm a per-side loop reaches with (`greet`, `carryGrip`, `highfive`)
+ * and, for `greet`, how fast it waves. Passed as `anim.frame(t, vars)`.
+ */
+export type { AnimVars };
 
 /**
  * One inhabitant of a BobitField. Positions are in field space (CSS px from the field's own
@@ -14,7 +20,7 @@ export interface FieldFigure {
   /**
    * 0-1 fraction of the field's measured width, resolved to `x` each frame. Use this for
    * figures that should stay put proportionally as the container resizes -- the old
-   * BobbitCanvas took fractions, and a rail spanning 100% of a responsive column needs them.
+   * BobitCanvas took fractions, and a rail spanning 100% of a responsive column needs them.
    */
   xFrac?: number;
   /** px from the field's top to this figure's ground-contact line (feet, or seat when seated). */
@@ -48,7 +54,7 @@ export interface FieldFigure {
    * cane, a quiz card). `vars` changes the POSE itself -- which arm a per-side animation
    * reaches with. `greet`, `carryGrip` and `highfive` all take `{ hand }`.
    *
-   * Figures drawn on their own canvas (BobbitTrophyCarry) call `frame(t, v)` directly; before
+   * Figures drawn on their own canvas (BobitTrophyCarry) call `frame(t, v)` directly; before
    * this field, a figure on the shared field had no way to say the same thing.
    */
   vars?: AnimVars;
@@ -85,7 +91,7 @@ export function sortByDepth(figures: FieldFigure[]): FieldFigure[] {
 }
 
 // Generous enough to contain a raised wave arm and a head, tight enough to be a useful
-// candidate filter before the ink check. Derived from the 30x90-unit box BobbitCanvas used
+// candidate filter before the ink check. Derived from the 30x90-unit box BobitCanvas used
 // for its click target, widened slightly because that box clipped splayed limbs.
 const HALF_W = 34;
 const ABOVE_PELVIS = 96;

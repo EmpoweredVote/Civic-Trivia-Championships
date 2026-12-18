@@ -11,8 +11,8 @@ import { crowdInit, crowdApply, crowdStep, ARRIVAL_DUR } from '../crowdReducer';
 import { initAgents, assignPerch, agentsAdvance } from '../crowdAgents';
 import { bandFor, CROWD_CAP } from '../crowdLayout';
 import type { AgentOpts } from '../crowdAgents';
-import type { Rand } from '../../../components/bobbits/wanderReducer';
-import { figureBounds } from '../../../components/bobbits/fieldGeometry';
+import type { Rand } from '../../../components/bobits/wanderReducer';
+import { figureBounds } from '../../../components/bobits/fieldGeometry';
 
 function seq(values: number[]): Rand { let i = 0; return () => values[i++ % values.length]; }
 const BAND = bandFor(false);

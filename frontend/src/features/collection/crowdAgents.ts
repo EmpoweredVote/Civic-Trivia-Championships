@@ -10,8 +10,8 @@
  * Pure and immutable, like every other reducer here. Randomness is injected so a room is
  * reproducible under test.
  */
-import { initWander, wanderAdvance } from '../../components/bobbits/wanderReducer';
-import type { Wanderer, WanderState, Rand } from '../../components/bobbits/wanderReducer';
+import { initWander, wanderAdvance } from '../../components/bobits/wanderReducer';
+import type { Wanderer, WanderState, Rand } from '../../components/bobits/wanderReducer';
 import { slotOrder } from './crowdIdentity';
 import { CROWD_CAP, stageBounds } from './crowdLayout';
 import type { CrowdBand } from './crowdLayout';

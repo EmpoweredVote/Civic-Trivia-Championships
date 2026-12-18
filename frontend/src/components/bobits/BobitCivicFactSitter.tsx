@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { ANIMATIONS, CFG, computePose, draw, drawShadow, REST } from './leremyRig';
-import { figColor } from './rigExtras';
-import type { Pose } from './leremyRig';
+import { ANIMATIONS, CFG, computePose, draw, drawShadow, REST } from '@empoweredvote/ev-ui/bobit';
+import type { Pose } from '@empoweredvote/ev-ui/bobit';
+import { figColor, quizCardProp, SHADOW_INK } from './rigExtras';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useWindowSize } from '../../hooks/useWindowSize';
 import {
@@ -18,11 +18,15 @@ function smooth01(u: number): number {
   return c * c * (3 - 2 * c);
 }
 
-/** Blends every field of two poses. Pose is a flat record of numbers, so this is total. */
+/**
+ * Blends every field of two poses. Pose is a flat record of numbers, so this is total; the
+ * engine types lean/headTilt/bob/hunch as optional, and an absent one is 0.
+ */
 function lerpPose(a: Pose, b: Pose, t: number): Pose {
   const out = { ...a };
   (Object.keys(out) as (keyof Pose)[]).forEach((k) => {
-    out[k] = a[k] + (b[k] - a[k]) * t;
+    const from = a[k] ?? 0;
+    out[k] = from + ((b[k] ?? 0) - from) * t;
   });
   return out;
 }
@@ -81,7 +85,7 @@ function poseFor(state: ReaderState, t: number): Pose {
 }
 
 
-interface BobbitCivicFactSitterProps {
+interface BobitCivicFactSitterProps {
   darkMode: boolean;
 }
 
@@ -127,7 +131,7 @@ interface BobbitCivicFactSitterProps {
  * renders on touch devices at >=640px — tablets, touchscreen laptops — where a tap is the only
  * way to reach the quote.
  */
-export function BobbitCivicFactSitter({ darkMode }: BobbitCivicFactSitterProps) {
+export function BobitCivicFactSitter({ darkMode }: BobitCivicFactSitterProps) {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const widthRef = useRef(0);
@@ -174,13 +178,16 @@ export function BobbitCivicFactSitter({ darkMode }: BobbitCivicFactSitterProps) 
       const w = widthRef.current;
       ctx!.clearRect(0, 0, w, height);
       const x = w / 2;
-      drawShadow(ctx!, x, seatY, 10 * scale);
+      drawShadow(ctx!, x, seatY, 10 * scale, SHADOW_INK);
       const pose = poseFor(state, t);
       ctx!.save();
       ctx!.translate(x, seatY - PELVIS_SEAT * scale);
       ctx!.scale(scale, scale);
       const j = computePose(pose, CFG, { x: 0, y: 0 });
-      draw(ctx!, j, CFG, { color, card: showBook(state), cardRot: -0.15 });
+      draw(ctx!, j, CFG, {
+        color, rim: 2, scale, dpr,
+        ...(showBook(state) ? { prop: quizCardProp(j, -0.15) } : {}),
+      });
       ctx!.restore();
     }
 

@@ -21,7 +21,7 @@ const FRAMES = 600;
 const WARMUP = 120;
 const THROTTLE = Number(process.env.BENCH_THROTTLE || 4);   // mid-tier phone approximation
 
-const browser = await chromium.launch({ args: ['--no-sandbox'] });
+const browser = await chromium.launch({ args: ['--no-sandbox'], ...(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}) });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 
 // Vite serves the app at /, and its module graph from the same origin. Loading the page first
@@ -36,16 +36,16 @@ const results = await page.evaluate(async ({ casts, residents, frames, warmup })
   const figuresMod = await import('/src/features/collection/crowdFigures.ts');
   const layoutMod = await import('/src/features/collection/crowdLayout.ts');
   const reducerMod = await import('/src/features/collection/crowdReducer.ts');
-  const rigMod = await import('/src/components/bobbits/leremyRig.ts');
-  const extrasMod = await import('/src/components/bobbits/rigExtras.ts');
-  const geoMod = await import('/src/components/bobbits/fieldGeometry.ts');
+  const rigMod = await import('/@id/@empoweredvote/ev-ui/bobit');
+  const extrasMod = await import('/src/components/bobits/rigExtras.ts');
+  const geoMod = await import('/src/components/bobits/fieldGeometry.ts');
 
   const { initAgents, agentsAdvance, syncCast, rotateCast, makeRand } = agentsMod;
   const { crowdFigures } = figuresMod;
   const { bandFor } = layoutMod;
   const { crowdInit, crowdApply, crowdStep } = reducerMod;
-  const { CFG, computePose, draw, drawBatched, canBatch, drawShadow } = rigMod;
-  const { ALL_ANIMATIONS } = extrasMod;
+  const { CFG, computePose, drawShadow, createLayer, ALL_ANIMATIONS } = rigMod;
+  const { SHADOW_INK } = extrasMod;
   const { sortByDepth, pelvisOffset } = geoMod;
 
   const band = bandFor(false);
@@ -59,23 +59,42 @@ const results = await page.evaluate(async ({ casts, residents, frames, warmup })
   const ctx = canvas.getContext('2d');
   ctx.scale(1.5, 1.5);
 
-  /** BobitField's paint loop, reproduced call for call. */
+  /**
+   * BobitField's crowd paint loop (`crowd` prop), reproduced call for call. The bench draws no
+   * props, so this is the frame where the canvas is empty under the crowd: every figure
+   * through the direct ev-ui layer with 1px rims, each at its own transform (built-in props
+   * included), then the shadows behind them with destination-over, in reverse.
+   */
+  const layer = createLayer(canvas, { createSurface: () => null });
+  const PROP_FLAGS = ['mega', 'book', 'phone', 'swirl', 'laptop', 'chair', 'desk', 'cane', 'paddle'];
   const paint = (figs, t) => {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const list = [];
     for (const f of sortByDepth(figs)) {
       const anim = ALL_ANIMATIONS[f.anim];
       if (!anim) continue;
       const pose = anim.frame(t + (f.phase || 0), f.vars);
-      if (f.shadow !== false) drawShadow(ctx, f.x, f.groundY, 16 * f.scale);
       const opts = { color: f.color, time: t, ...f.props };
-      ctx.save();
-      ctx.translate(f.x, f.groundY - pelvisOffset(f.anim) * f.scale);
-      ctx.scale(f.flip ? -f.scale : f.scale, f.scale);
-      const joints = computePose(pose, CFG, { x: 0, y: 0 });
-      if (canBatch(opts)) drawBatched(ctx, joints, CFG, f.color);
-      else draw(ctx, joints, CFG, opts);
-      ctx.restore();
+      for (const k of PROP_FLAGS) if (anim[k]) opts[k] = true;
+      if (anim.arm) opts.arm = anim.arm;
+      list.push({ f, pose, opts, oy: f.groundY - pelvisOffset(f.anim) * f.scale });
     }
+    layer.begin();
+    for (const { f, pose, opts, oy } of list) {
+      const s = f.scale;
+      layer.add(computePose(pose, CFG, { x: 0, y: 0 }), CFG, {
+        ...opts, rim: 1, scale: s, dpr: 1.5, groundY: f.groundY,
+        transform: [f.flip ? -s : s, 0, 0, s, f.x, oy],
+      });
+    }
+    layer.end();
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-over';
+    for (let i = list.length - 1; i >= 0; i--) {
+      const { f } = list[i];
+      if (f.shadow !== false) drawShadow(ctx, f.x, f.groundY, 16 * f.scale, SHADOW_INK);
+    }
+    ctx.restore();
   };
 
   const out = [];

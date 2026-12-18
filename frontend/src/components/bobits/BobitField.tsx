@@ -1,12 +1,16 @@
 import { useEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
-import { CFG, computePose, draw, drawBatched, canBatch, drawShadow, drawSmoke } from './leremyRig';
-import { ALL_ANIMATIONS } from './rigExtras';
-import { pelvisOffset, sortByDepth, figureBounds, resolveX, resolveAnimKey } from './fieldGeometry';
+import {
+  ALL_ANIMATIONS, CFG, computePose, createLayer, draw, drawShadow, drawSmoke,
+} from '@empoweredvote/ev-ui/bobit';
+import type { DrawOpts, Pose } from '@empoweredvote/ev-ui/bobit';
+import {
+  pelvisOffset, sortByDepth, figureBounds, resolveX, resolveAnimKey,
+} from './fieldGeometry';
 import type { FieldFigure, FieldProp, FieldEffect } from './fieldGeometry';
 import { drawCannon } from './props';
 import { drawTableau } from '../../features/collection/tableau/drawTableau';
-import { drawSmokePuff, SMOKE_DUR, FLASH_DUR } from './rigExtras';
+import { drawSmokePuff, SMOKE_DUR, FLASH_DUR, POOF_SMOKE, SHADOW_INK } from './rigExtras';
 import { figureAtPoint } from './hitTest';
 import { greetReduce, isGreeting, greetClock, greetingIds } from './greetReducer';
 import type { GreetState } from './greetReducer';
@@ -25,7 +29,7 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 /**
  * One canvas, one clock, one rAF, for every Bobit on a screen.
  *
- * Replaces the old per-component BobbitCanvas, which was fine for two figures and wrong for
+ * Replaces the old per-component BobitCanvas, which was fine for two figures and wrong for
  * ninety: each instance owned a canvas AND its own animation loop, so nothing shared a clock
  * and nothing could be batched. Here every figure phases off one shared `t`, and paint order
  * is by ground line so overlap reads as depth.
@@ -58,6 +62,13 @@ interface BobitFieldProps {
    * when the figures behind it do.
    */
   repaintKey?: number;
+  /**
+   * A crowd: many figures per frame (CollectionCrowd's band, the recap, the tableau margins).
+   * Crowds draw through one shared ev-ui layer with 1px rims (each figure at its own
+   * transform, props included); otherwise each figure draws on its own with the single-figure
+   * 2px rim.
+   */
+  crowd?: boolean;
   /**
    * Per-frame figure source, called once at the top of each frame. `width` is the field's
    * measured width; `greeting` is the PREVIOUS frame's greeting set, because hover is resolved
@@ -97,9 +108,13 @@ const DPR_CAP = 1.5;
 /** Half-width of the alpha window sampled around the cursor, in css px. Matches ev-figures.js. */
 const INK_PAD = 6;
 
+/** Rim widths in CSS px: a figure on its own, and one in a crowd (the engine's defaults). */
+const RIM_SINGLE = 2;
+const RIM_CROWD = 1;
+
 export function BobitField({
   figures, height, animate = true, interactive = false, onFigureClick, bubbles, figuresFor,
-  propsList, propsFor, effectsFor, repaintKey,
+  propsList, propsFor, effectsFor, repaintKey, crowd = false,
   className, style,
 }: BobitFieldProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -107,7 +122,7 @@ export function BobitField({
 
   // The rAF closure reads these refs rather than closing over props, so a fresh `figures`
   // array on every parent render does not restart the animation clock at 0 and make every
-  // figure visibly jump. (BobbitScene and BobbitCardGreeter both carried a comment about
+  // figure visibly jump. (BobitScene and BobitCardGreeter both carried a comment about
   // exactly this hazard; here the fix lives in one place instead of at every call site.)
   const figuresRef = useRef(figures);
   const greetRef = useRef<GreetState>({});
@@ -185,19 +200,27 @@ export function BobitField({
     // canvas clears it, and without a repaint the band simply went blank.
     let ro: ResizeObserver | null = null;
 
-    /** Draw one figure at its own place on the field. */
-    const paint = (
-      c: CanvasRenderingContext2D, f: FieldFigure, t: number, greeting: boolean, gclock: number,
-    ) => {
+    // Two crowd layers. `layer` draws on an offscreen and composites it, for frames with props
+    // already on the canvas behind the crowd. `direct` draws straight onto the canvas, for
+    // frames where nothing is on it yet: no offscreen clear, composite or flush, and the
+    // shadows go in behind afterwards (destination-over). Same picture either way.
+    const layer = crowd ? createLayer(canvas) : null;
+    const direct = crowd ? createLayer(canvas, { createSurface: () => null }) : null;
+
+    interface Resolved {
+      f: FieldFigure; pose: Pose; opts: DrawOpts; originY: number;
+    }
+
+    /** What a figure looks like this frame: its pose, its draw options and its pelvis line. */
+    const resolve = (
+      f: FieldFigure, t: number, greeting: boolean, gclock: number,
+    ): Resolved | null => {
       const animKey = resolveAnimKey(f, greeting, !!ALL_ANIMATIONS[f.anim]?.seated);
       const anim = ALL_ANIMATIONS[animKey] || ALL_ANIMATIONS[f.anim];
-      if (!anim) return;
+      if (!anim) return null;
 
       const pose = anim.frame(greeting ? gclock : t + (f.phase || 0), f.vars);
-      const groundY = f.groundY;
-      if (f.shadow !== false) drawShadow(c, f.x, groundY, 16 * f.scale);
-
-      const opts = {
+      const opts: DrawOpts = {
         color: f.color,
         time: t,
         ...(anim.book ? { book: true } : {}),
@@ -208,19 +231,69 @@ export function BobitField({
         ...(anim.cane ? { cane: true } : {}),
         ...(anim.paddle ? { paddle: true } : {}),
         ...(anim.mega ? { mega: true } : {}),
-        ...(anim.arm ? { arm: anim.arm } : {}),
+        ...(anim.arm ? { arm: anim.arm as 'L' | 'R' } : {}),
         ...f.props,
       };
+      return { f, pose, opts, originY: f.groundY - pelvisOffset(animKey) * f.scale };
+    };
 
+    /** One figure at its own transform, rimmed on its own (`draw`'s offscreen path). */
+    const drawAlone = (c: CanvasRenderingContext2D, r: Resolved, rim: number, dprNow: number) => {
+      const { f } = r;
       c.save();
-      c.translate(f.x, groundY - pelvisOffset(animKey) * f.scale);
+      c.translate(f.x, r.originY);
       c.scale(f.flip ? -f.scale : f.scale, f.scale);
-      const joints = computePose(pose, CFG, { x: 0, y: 0 });
-      // A plain figure takes the batched path: same pixels, four canvas calls instead of
-      // fifteen. Anything with a prop keeps the ordered path, where the ordering matters.
-      if (canBatch(opts)) drawBatched(c, joints, CFG, f.color);
-      else draw(c, joints, CFG, opts);
+      draw(c, computePose(r.pose, CFG, { x: 0, y: 0 }), CFG, {
+        ...r.opts, rim, scale: f.scale, dpr: dprNow,
+      });
       c.restore();
+    };
+
+    /** Draw one figure, shadow first, at its own place on the field. */
+    const paint = (
+      c: CanvasRenderingContext2D, f: FieldFigure, t: number, greeting: boolean, gclock: number,
+      rim = RIM_SINGLE, dprNow = dpr,
+    ) => {
+      const r = resolve(f, t, greeting, gclock);
+      if (!r) return;
+      if (f.shadow !== false) drawShadow(c, f.x, f.groundY, 16 * f.scale, SHADOW_INK);
+      drawAlone(c, r, rim, dprNow);
+    };
+
+    /**
+     * A crowd frame: every figure through a shared layer, back to front, each at its own
+     * transform and cutting a 1px rim into the figures behind it, plus every shadow behind
+     * them. `list` arrives in depth order already. `empty`: nothing has been drawn on the canvas
+     * this frame, so the figures may go straight onto it (see `direct`).
+     */
+    const paintCrowd = (list: Resolved[], empty: boolean) => {
+      const lay = empty ? direct : layer;
+      if (!lay) return;
+      if (!empty) {
+        for (const r of list) {
+          if (r.f.shadow !== false) drawShadow(ctx, r.f.x, r.f.groundY, 16 * r.f.scale, SHADOW_INK);
+        }
+      }
+      lay.begin();
+      for (const r of list) {
+        const { f } = r;
+        const s = f.scale;
+        lay.add(computePose(r.pose, CFG, { x: 0, y: 0 }), CFG, {
+          ...r.opts, rim: RIM_CROWD, scale: s, dpr, groundY: f.groundY,
+          transform: [f.flip ? -s : s, 0, 0, s, f.x, r.originY],
+        });
+      }
+      lay.end();
+      if (empty) {
+        // Behind the figures, in reverse so the later shadow still lies over the earlier one.
+        ctx.save();
+        ctx.globalCompositeOperation = 'destination-over';
+        for (let i = list.length - 1; i >= 0; i--) {
+          const { f } = list[i];
+          if (f.shadow !== false) drawShadow(ctx, f.x, f.groundY, 16 * f.scale, SHADOW_INK);
+        }
+        ctx.restore();
+      }
     };
 
     /**
@@ -246,7 +319,8 @@ export function BobitField({
       sc.clearRect(0, 0, w, h);
       sc.translate(-b.left, -b.top);
       const greeting = isGreeting(greetRef.current, f.id);
-      paint(sc, f, clockRef.current, greeting, greetClock(greetRef.current, f.id));
+      // Unrimmed: the ink test wants the whole silhouette, gaps included.
+      paint(sc, f, clockRef.current, greeting, greetClock(greetRef.current, f.id), 0, 1);
 
       const lx = Math.round(px - b.left);
       const ly = Math.round(py - b.top);
@@ -355,21 +429,27 @@ export function BobitField({
         }
       }
 
+      const crowdList: Resolved[] = [];
+      const place = (f: FieldFigure, ft: number, greeting: boolean, gclock: number) => {
+        if (!layer) { paint(ctx, f, ft, greeting, gclock); return; }
+        const r = resolve(f, ft, greeting, gclock);
+        if (r) crowdList.push(r);
+      };
       for (const f of sortByDepth(visible)) {
         const run = fleeRef.current[f.id];
         if (run) {
           if (run.gone) continue;
-          paint(ctx, { ...f, x: run.x, anim: 'scurry', flip: run.dir > 0 }, t, false, 0);
+          place({ ...f, x: run.x, anim: 'scurry', flip: run.dir > 0 }, t, false, 0);
           continue;
         }
-        paint(
-          ctx,
+        place(
           f,
           frozen ? stunClockRef.current : t,
           !frozen && isGreeting(greetRef.current, f.id),
           greetClock(greetRef.current, f.id),
         );
       }
+      if (layer) paintCrowd(crowdList, propList.length === 0);
       if (!frozen) stunClockRef.current = t;
 
       for (const f of all) {
@@ -386,7 +466,7 @@ export function BobitField({
           // disc that blinks out.
           const alpha = Math.max(0, 1 - e.t / SMOKE_DUR);
           drawSmokePuff(
-            ctx, e.x, e.y, e.spread * (0.6 + e.t), alpha, e.id.length, t, e.color || '#8A8F98',
+            ctx, e.x, e.y, e.spread * (0.6 + e.t), alpha, e.id.length, t, e.color || POOF_SMOKE,
           );
         } else {
           // A hard white disc that dies fast: the MOMENT of arrival, not a glow around it.
@@ -430,7 +510,7 @@ export function BobitField({
       ro?.disconnect();
       cancelAnimationFrame(rafId);
     };
-  }, [height, running, interactive, repaintKey]);
+  }, [height, running, interactive, repaintKey, crowd]);
 
   // ── pointer wiring ────────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -621,13 +701,13 @@ function drawPoofSmoke(ctx: CanvasRenderingContext2D, poof: PoofState, figures: 
     const k = Math.min(1, poof.t / POOF_HOLD);
     let spread = 12 + k * k * 22;
     if (k > 0.7) spread *= 1 - (k - 0.7) * 1.2;
-    drawSmoke(ctx, anchor.x, anchor.y, spread, 0.12 + k * 0.7, seed, poof.t);
+    drawSmoke(ctx, anchor.x, anchor.y, spread, 0.12 + k * 0.7, seed, poof.t, POOF_SMOKE);
   } else if (poof.phase === 'fizzle') {
     const f = Math.max(0, 1 - poof.t / 0.4);
-    drawSmoke(ctx, anchor.x, anchor.y, 20 * f, 0.5 * f, seed, poof.t);
+    drawSmoke(ctx, anchor.x, anchor.y, 20 * f, 0.5 * f, seed, poof.t, POOF_SMOKE);
   } else if (poof.phase === 'poof') {
     const b = Math.min(1, poof.t / POOF_BURST);
-    drawSmoke(ctx, anchor.x, anchor.y - 10, 58 + b * 70, 1 - b, seed, poof.t);
+    drawSmoke(ctx, anchor.x, anchor.y - 10, 58 + b * 70, 1 - b, seed, poof.t, POOF_SMOKE);
   }
 }
 

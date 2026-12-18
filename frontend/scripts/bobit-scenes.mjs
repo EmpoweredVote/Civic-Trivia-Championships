@@ -140,7 +140,7 @@ async function sheet(page, id, frames, dark) {
 
 async function run() {
   await mkdir(OUT, { recursive: true });
-  const browser = await chromium.launch({ args: ['--no-sandbox'] });
+  const browser = await chromium.launch({ args: ['--no-sandbox'], ...(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}) });
 
   for (const theme of ['light', 'dark']) {
     const context = await browser.newContext({

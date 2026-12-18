@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
-import { BobitField } from '../../../components/bobbits/BobitField';
-import type { FieldFigure, FieldProp } from '../../../components/bobbits/fieldGeometry';
+import { BobitField } from '../../../components/bobits/BobitField';
+import type { FieldFigure, FieldProp } from '../../../components/bobits/fieldGeometry';
 import { groundLineFromBottom } from '../crowdLayout';
 import { originX } from './tableauGeometry';
 import type { MarginBox } from './tableauGeometry';
@@ -118,6 +118,7 @@ export function TableauMargin({
         height={box.height}
         repaintKey={repaintKey}
         interactive
+        crowd
       />
     </div>
   );

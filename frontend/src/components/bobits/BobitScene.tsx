@@ -6,7 +6,7 @@ import { initWander, wanderAdvance, wanderAnim } from './wanderReducer';
 import type { WanderState } from './wanderReducer';
 import { useConfettiStore } from '../../store/confettiStore';
 
-interface BobbitSceneProps {
+interface BobitSceneProps {
   darkMode: boolean;
   isMobile: boolean;
 }
@@ -27,18 +27,18 @@ const CAST: CastMember[] = [
 const idFor = (i: number) => `scene-${i}`;
 
 /**
- * A thin divider rail hosting a couple of Bobbits. Purely decorative -- sits in normal flow so
+ * A thin divider rail hosting a couple of Bobits. Purely decorative -- sits in normal flow so
  * it never overlaps surrounding text or cards.
  *
  * They stroll, pause and look around until you reach for one, at which point it stops and
  * dances; clicking drops confetti. Positions come from wanderReducer, advanced inside the
  * field's own rAF loop via `figuresFor`, so React never sees a per-frame update.
  */
-export function BobbitScene({ darkMode, isMobile }: BobbitSceneProps) {
+export function BobitScene({ darkMode, isMobile }: BobitSceneProps) {
   const fireTopRain = useConfettiStore(s => s.fireTopRain);
 
   // height/railBottom keep enough clearance above (raised arms) and below the rail -- both
-  // scaled with `scale`, matching every other Bobbit instance.
+  // scaled with `scale`, matching every other Bobit instance.
   const scale = isMobile ? 0.22 : 0.28;
   const height = isMobile ? 71 : 93;
   const railBottom = isMobile ? 15 : 20;
