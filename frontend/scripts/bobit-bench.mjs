@@ -44,7 +44,7 @@ const results = await page.evaluate(async ({ casts, residents, frames, warmup })
   const { crowdFigures } = figuresMod;
   const { bandFor } = layoutMod;
   const { crowdInit, crowdApply, crowdStep } = reducerMod;
-  const { CFG, computePose, draw, drawShadow, createLayer, ALL_ANIMATIONS } = rigMod;
+  const { CFG, computePose, drawShadow, createLayer, ALL_ANIMATIONS } = rigMod;
   const { SHADOW_INK } = extrasMod;
   const { sortByDepth, pelvisOffset } = geoMod;
 
@@ -60,23 +60,12 @@ const results = await page.evaluate(async ({ casts, residents, frames, warmup })
   ctx.scale(1.5, 1.5);
 
   /**
-   * BobitField's crowd paint loop (`crowd` prop), reproduced call for call: shadows on the
-   * canvas, then every figure through one ev-ui layer with 1px rims, placed by its joints.
-   * A figure carrying a built-in prop is drawn alone between two layer flushes.
+   * BobitField's crowd paint loop (`crowd` prop), reproduced call for call. The bench draws no
+   * props, so this is the frame where the canvas is empty under the crowd: every figure
+   * through the direct ev-ui layer with 1px rims, each at its own transform (built-in props
+   * included), then the shadows behind them with destination-over, in reverse.
    */
-  const layer = createLayer(canvas);
-  const KEYS = ['P', 'M', 'N', 'H', 'shoulderC', 'sR', 'sL', 'eR', 'hR', 'eL', 'hL',
-    'hipR', 'hipL', 'kR', 'kL', 'fR', 'fL'];
-  const place = (j, ox, oy, s, flip) => {
-    const sx = flip ? -s : s;
-    const o = { ...j };
-    for (const k of KEYS) o[k] = { x: ox + j[k].x * sx, y: oy + j[k].y * s };
-    return o;
-  };
-  const scaled = s => ({
-    ...CFG, R: CFG.R * s, neckW: CFG.neckW * s, torsoW: CFG.torsoW * s,
-    armW: CFG.armW * s, legW: CFG.legW * s,
-  });
+  const layer = createLayer(canvas, { createSurface: () => null });
   const PROP_FLAGS = ['mega', 'book', 'phone', 'swirl', 'laptop', 'chair', 'desk', 'cane', 'paddle'];
   const paint = (figs, t) => {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -90,23 +79,22 @@ const results = await page.evaluate(async ({ casts, residents, frames, warmup })
       if (anim.arm) opts.arm = anim.arm;
       list.push({ f, pose, opts, oy: f.groundY - pelvisOffset(f.anim) * f.scale });
     }
-    for (const { f } of list) if (f.shadow !== false) drawShadow(ctx, f.x, f.groundY, 16 * f.scale, SHADOW_INK);
     layer.begin();
     for (const { f, pose, opts, oy } of list) {
-      if (PROP_FLAGS.some(k => opts[k]) || opts.prop) {
-        layer.end();
-        ctx.save();
-        ctx.translate(f.x, oy);
-        ctx.scale(f.flip ? -f.scale : f.scale, f.scale);
-        draw(ctx, computePose(pose, CFG, { x: 0, y: 0 }), CFG, { ...opts, rim: 1, scale: f.scale, dpr: 1.5 });
-        ctx.restore();
-        layer.begin();
-        continue;
-      }
-      layer.add(place(computePose(pose, CFG, { x: 0, y: 0 }), f.x, oy, f.scale, !!f.flip), scaled(f.scale),
-        { ...opts, rim: 1, scale: 1, dpr: 1.5, groundY: f.groundY });
+      const s = f.scale;
+      layer.add(computePose(pose, CFG, { x: 0, y: 0 }), CFG, {
+        ...opts, rim: 1, scale: s, dpr: 1.5, groundY: f.groundY,
+        transform: [f.flip ? -s : s, 0, 0, s, f.x, oy],
+      });
     }
     layer.end();
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-over';
+    for (let i = list.length - 1; i >= 0; i--) {
+      const { f } = list[i];
+      if (f.shadow !== false) drawShadow(ctx, f.x, f.groundY, 16 * f.scale, SHADOW_INK);
+    }
+    ctx.restore();
   };
 
   const out = [];

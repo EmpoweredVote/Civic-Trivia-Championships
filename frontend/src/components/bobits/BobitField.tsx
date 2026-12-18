@@ -3,9 +3,9 @@ import type { CSSProperties } from 'react';
 import {
   ALL_ANIMATIONS, CFG, computePose, createLayer, draw, drawShadow, drawSmoke,
 } from '@empoweredvote/ev-ui/bobit';
-import type { Cfg, DrawOpts, Joints, Pose } from '@empoweredvote/ev-ui/bobit';
+import type { DrawOpts, Pose } from '@empoweredvote/ev-ui/bobit';
 import {
-  pelvisOffset, sortByDepth, figureBounds, resolveX, resolveAnimKey, poseAt,
+  pelvisOffset, sortByDepth, figureBounds, resolveX, resolveAnimKey,
 } from './fieldGeometry';
 import type { FieldFigure, FieldProp, FieldEffect } from './fieldGeometry';
 import { drawCannon } from './props';
@@ -64,8 +64,9 @@ interface BobitFieldProps {
   repaintKey?: number;
   /**
    * A crowd: many figures per frame (CollectionCrowd's band, the recap, the tableau margins).
-   * Crowds draw through one shared ev-ui layer with 1px rims, composited once per frame;
-   * otherwise each figure draws on its own with the single-figure 2px rim.
+   * Crowds draw through one shared ev-ui layer with 1px rims (each figure at its own
+   * transform, props included); otherwise each figure draws on its own with the single-figure
+   * 2px rim.
    */
   crowd?: boolean;
   /**
@@ -110,42 +111,6 @@ const INK_PAD = 6;
 /** Rim widths in CSS px: a figure on its own, and one in a crowd (the engine's defaults). */
 const RIM_SINGLE = 2;
 const RIM_CROWD = 1;
-
-const JOINT_KEYS = [
-  'P', 'M', 'N', 'H', 'shoulderC', 'sR', 'sL', 'eR', 'hR', 'eL', 'hL',
-  'hipR', 'hipL', 'kR', 'kL', 'fR', 'fL',
-] as const;
-
-/**
- * Joints computed in figure units, moved to their place on the field (CSS px): scaled, flipped
- * about the figure's own x, and translated. The crowd layer draws every figure with ONE
- * transform (the canvas's dpr), so each figure's own transform has to live in its joints.
- */
-function placeJoints(j: Joints, ox: number, oy: number, s: number, flip: boolean): Joints {
-  const sx = flip ? -s : s;
-  const out = { ...j };
-  for (const k of JOINT_KEYS) out[k] = { x: ox + j[k].x * sx, y: oy + j[k].y * s };
-  return out;
-}
-
-/** CFG with its drawn widths scaled, to go with `placeJoints`. Lengths only feed computePose. */
-function scaledCfg(s: number): Cfg {
-  return {
-    ...CFG,
-    R: CFG.R * s, neckW: CFG.neckW * s, torsoW: CFG.torsoW * s,
-    armW: CFG.armW * s, legW: CFG.legW * s,
-  };
-}
-
-/**
- * Built-in props are drawn at fixed sizes in figure units, which placed (CSS px) joints cannot
- * express. A crowd figure carrying one is drawn on its own, at its own transform, between two
- * layer flushes -- so depth order still holds. Rare in a crowd (a scene's `spent` swirl).
- */
-function hasBuiltInProp(o: DrawOpts): boolean {
-  return !!(o.mega || o.book || o.phone || o.swirl || o.laptop || o.chair || o.desk
-    || o.cane || o.paddle || o.prop);
-}
 
 export function BobitField({
   figures, height, animate = true, interactive = false, onFigureClick, bubbles, figuresFor,
@@ -235,7 +200,12 @@ export function BobitField({
     // canvas clears it, and without a repaint the band simply went blank.
     let ro: ResizeObserver | null = null;
 
+    // Two crowd layers. `layer` draws on an offscreen and composites it, for frames with props
+    // already on the canvas behind the crowd. `direct` draws straight onto the canvas, for
+    // frames where nothing is on it yet: no offscreen clear, composite or flush, and the
+    // shadows go in behind afterwards (destination-over). Same picture either way.
     const layer = crowd ? createLayer(canvas) : null;
+    const direct = crowd ? createLayer(canvas, { createSurface: () => null }) : null;
 
     interface Resolved {
       f: FieldFigure; pose: Pose; opts: DrawOpts; originY: number;
@@ -249,7 +219,7 @@ export function BobitField({
       const anim = ALL_ANIMATIONS[animKey] || ALL_ANIMATIONS[f.anim];
       if (!anim) return null;
 
-      const pose = poseAt(anim, greeting ? gclock : t + (f.phase || 0), f.vars);
+      const pose = anim.frame(greeting ? gclock : t + (f.phase || 0), f.vars);
       const opts: DrawOpts = {
         color: f.color,
         time: t,
@@ -291,30 +261,39 @@ export function BobitField({
     };
 
     /**
-     * A crowd frame: every shadow on the canvas first, then the figures through the shared
-     * layer, back to front, each cutting a 1px rim into the figures behind it. `list` arrives
-     * in depth order already.
+     * A crowd frame: every figure through a shared layer, back to front, each at its own
+     * transform and cutting a 1px rim into the figures behind it, plus every shadow behind
+     * them. `list` arrives in depth order already. `empty`: nothing has been drawn on the canvas
+     * this frame, so the figures may go straight onto it (see `direct`).
      */
-    const paintCrowd = (list: Resolved[]) => {
-      for (const r of list) {
-        if (r.f.shadow !== false) drawShadow(ctx, r.f.x, r.f.groundY, 16 * r.f.scale, SHADOW_INK);
+    const paintCrowd = (list: Resolved[], empty: boolean) => {
+      const lay = empty ? direct : layer;
+      if (!lay) return;
+      if (!empty) {
+        for (const r of list) {
+          if (r.f.shadow !== false) drawShadow(ctx, r.f.x, r.f.groundY, 16 * r.f.scale, SHADOW_INK);
+        }
       }
-      if (!layer) return;
-      layer.begin();
+      lay.begin();
       for (const r of list) {
         const { f } = r;
-        if (hasBuiltInProp(r.opts)) {
-          layer.end();
-          drawAlone(ctx, r, RIM_CROWD, dpr);
-          layer.begin();
-          continue;
-        }
-        const j = placeJoints(computePose(r.pose, CFG, { x: 0, y: 0 }), f.x, r.originY, f.scale, !!f.flip);
-        layer.add(j, scaledCfg(f.scale), {
-          ...r.opts, rim: RIM_CROWD, scale: 1, dpr, groundY: f.groundY,
+        const s = f.scale;
+        lay.add(computePose(r.pose, CFG, { x: 0, y: 0 }), CFG, {
+          ...r.opts, rim: RIM_CROWD, scale: s, dpr, groundY: f.groundY,
+          transform: [f.flip ? -s : s, 0, 0, s, f.x, r.originY],
         });
       }
-      layer.end();
+      lay.end();
+      if (empty) {
+        // Behind the figures, in reverse so the later shadow still lies over the earlier one.
+        ctx.save();
+        ctx.globalCompositeOperation = 'destination-over';
+        for (let i = list.length - 1; i >= 0; i--) {
+          const { f } = list[i];
+          if (f.shadow !== false) drawShadow(ctx, f.x, f.groundY, 16 * f.scale, SHADOW_INK);
+        }
+        ctx.restore();
+      }
     };
 
     /**
@@ -470,7 +449,7 @@ export function BobitField({
           greetClock(greetRef.current, f.id),
         );
       }
-      if (layer) paintCrowd(crowdList);
+      if (layer) paintCrowd(crowdList, propList.length === 0);
       if (!frozen) stunClockRef.current = t;
 
       for (const f of all) {

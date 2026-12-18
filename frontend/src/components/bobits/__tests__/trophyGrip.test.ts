@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { ALL_ANIMATIONS, ANIMATIONS, CFG, computePose } from '@empoweredvote/ev-ui/bobit';
 import { GRIP_HAND_SPAN_UNITS } from '../rigExtras';
-import { poseAt } from '../fieldGeometry';
 
 /** Mirrors BobitTrophyCarry: rear sits gap units left of lead, both on the same pose. */
 const GAP_UNITS = 150;
@@ -30,8 +29,8 @@ function innerHands(t: number) {
   // Rear carrier at x = 0 reaches right with its RIGHT hand; lead at x = GAP reaches left
   // with its LEFT hand. Each takes its OWN per-side variant -- exactly what the component
   // draws -- so the arm that is not gripping keeps carry's hang instead of copying the reach.
-  const jR = computePose(poseAt(ALL_ANIMATIONS.carryGrip, t, { hand: 'R' }), CFG, { x: 0, y: 0 });
-  const jL = computePose(poseAt(ALL_ANIMATIONS.carryGrip, t, { hand: 'L' }), CFG, { x: 0, y: 0 });
+  const jR = computePose(ALL_ANIMATIONS.carryGrip.frame(t, { hand: 'R' }), CFG, { x: 0, y: 0 });
+  const jL = computePose(ALL_ANIMATIONS.carryGrip.frame(t, { hand: 'L' }), CFG, { x: 0, y: 0 });
   return {
     rear: 0 + jR.hR.x, lead: GAP_UNITS + jL.hL.x,
     rearY: jR.hR.y, leadY: jL.hL.y,
@@ -45,8 +44,8 @@ function innerHands(t: number) {
  */
 function idleArms(t: number) {
   const carry = computePose(ANIMATIONS.carry.frame(t), CFG, { x: 0, y: 0 });
-  const jR = computePose(poseAt(ALL_ANIMATIONS.carryGrip, t, { hand: 'R' }), CFG, { x: 0, y: 0 });
-  const jL = computePose(poseAt(ALL_ANIMATIONS.carryGrip, t, { hand: 'L' }), CFG, { x: 0, y: 0 });
+  const jR = computePose(ALL_ANIMATIONS.carryGrip.frame(t, { hand: 'R' }), CFG, { x: 0, y: 0 });
+  const jL = computePose(ALL_ANIMATIONS.carryGrip.frame(t, { hand: 'L' }), CFG, { x: 0, y: 0 });
   // Rear grips with R, so its L is idle; lead grips with L, so its R is idle.
   return {
     rearIdle: jR.hL, rearIdleRef: carry.hL,
@@ -108,14 +107,14 @@ describe('carryGrip', () => {
   });
 
   it('reaches inward, not outward — a regression guard on the sign', () => {
-    const jR = computePose(poseAt(ALL_ANIMATIONS.carryGrip, 0, { hand: 'R' }), CFG, { x: 0, y: 0 });
-    const jL = computePose(poseAt(ALL_ANIMATIONS.carryGrip, 0, { hand: 'L' }), CFG, { x: 0, y: 0 });
+    const jR = computePose(ALL_ANIMATIONS.carryGrip.frame(0, { hand: 'R' }), CFG, { x: 0, y: 0 });
+    const jL = computePose(ALL_ANIMATIONS.carryGrip.frame(0, { hand: 'L' }), CFG, { x: 0, y: 0 });
     expect(jR.hR.x).toBeGreaterThan(0);   // rear's right hand reaches toward the lead
     expect(jL.hL.x).toBeLessThan(0);      // lead's left hand reaches toward the rear
   });
 
   it('does not reach further than the arm is long', () => {
-    const j = computePose(poseAt(ALL_ANIMATIONS.carryGrip, 0, { hand: 'R' }), CFG, { x: 0, y: 0 });
+    const j = computePose(ALL_ANIMATIONS.carryGrip.frame(0, { hand: 'R' }), CFG, { x: 0, y: 0 });
     const reach = CFG.upperArm + CFG.foreArm;
     expect(Math.abs(j.hR.x) - CFG.shoulderHalf).toBeLessThan(reach);
   });

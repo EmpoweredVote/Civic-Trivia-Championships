@@ -1,19 +1,10 @@
-import type { Animation, DrawOpts, Pose } from '@empoweredvote/ev-ui/bobit';
+import type { AnimVars, DrawOpts } from '@empoweredvote/ev-ui/bobit';
 
 /**
  * A pose variant: which arm a per-side loop reaches with (`greet`, `carryGrip`, `highfive`)
- * and, for `greet`, how fast it waves.
+ * and, for `greet`, how fast it waves. Passed as `anim.frame(t, vars)`.
  */
-export interface AnimVars { hand?: 'R' | 'L'; hz?: number; }
-
-/**
- * `anim.frame(t, v)`. The engine's loops take the variant as an optional second argument, but
- * ev-ui's type declarations only declare `frame(t)`, so every call that passes one goes
- * through here rather than casting at each call site.
- */
-export function poseAt(anim: Animation, t: number, v?: AnimVars): Pose {
-  return (anim.frame as (t: number, v?: AnimVars) => Pose).call(anim, t, v);
-}
+export type { AnimVars };
 
 /**
  * One inhabitant of a BobitField. Positions are in field space (CSS px from the field's own
