@@ -8,9 +8,9 @@ import type { CollectionSummary } from '../features/collections/types';
 import { PillButton } from '../components/ui/PillButton';
 import { useTheme } from '../hooks/useTheme';
 import { useWindowSize } from '../hooks/useWindowSize';
-import { BobbitScene } from '../components/bobbits/BobbitScene';
-import { BobbitTrophyCarry } from '../components/bobbits/BobbitTrophyCarry';
-import { BobbitCardGreeter } from '../components/bobbits/BobbitCardGreeter';
+import { BobitScene } from '../components/bobits/BobitScene';
+import { BobitTrophyCarry } from '../components/bobits/BobitTrophyCarry';
+import { BobitCardGreeter } from '../components/bobits/BobitCardGreeter';
 
 function PinIcon({ color = '#D4A017' }: { color?: string }) {
   return (
@@ -142,7 +142,7 @@ export function Dashboard() {
               />
             )}
             {!loading && selectedCollection && (
-              <BobbitCardGreeter darkMode={darkMode} isMobile={isMobile} />
+              <BobitCardGreeter darkMode={darkMode} isMobile={isMobile} />
             )}
           </div>
         </div>
@@ -150,7 +150,7 @@ export function Dashboard() {
         {/* Full-bleed edge-to-edge, breaking out of the content column and the section's own
             padding — the walk-in needs the real viewport edge, not just the content column's. */}
         <div style={{ width: '100vw', marginLeft: 'calc(50% - 50vw)', marginRight: 'calc(50% - 50vw)' }}>
-          <BobbitTrophyCarry darkMode={darkMode} isMobile={isMobile} />
+          <BobitTrophyCarry darkMode={darkMode} isMobile={isMobile} />
         </div>
       </section>
 
@@ -173,7 +173,7 @@ export function Dashboard() {
           after Dashboard) — negative margin pulls the footer up under their feet, and
           the positioned stacking context keeps them painted above it. */}
       <div style={{ position: 'relative', zIndex: 1, marginBottom: isMobile ? -15 : -20 }}>
-        <BobbitScene darkMode={darkMode} isMobile={isMobile} />
+        <BobitScene darkMode={darkMode} isMobile={isMobile} />
       </div>
     </div>
   );

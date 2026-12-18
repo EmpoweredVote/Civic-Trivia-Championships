@@ -36,9 +36,9 @@ const results = await page.evaluate(async ({ casts, residents, frames, warmup })
   const figuresMod = await import('/src/features/collection/crowdFigures.ts');
   const layoutMod = await import('/src/features/collection/crowdLayout.ts');
   const reducerMod = await import('/src/features/collection/crowdReducer.ts');
-  const rigMod = await import('/src/components/bobbits/leremyRig.ts');
-  const extrasMod = await import('/src/components/bobbits/rigExtras.ts');
-  const geoMod = await import('/src/components/bobbits/fieldGeometry.ts');
+  const rigMod = await import('/src/components/bobits/leremyRig.ts');
+  const extrasMod = await import('/src/components/bobits/rigExtras.ts');
+  const geoMod = await import('/src/components/bobits/fieldGeometry.ts');
 
   const { initAgents, agentsAdvance, syncCast, rotateCast, makeRand } = agentsMod;
   const { crowdFigures } = figuresMod;

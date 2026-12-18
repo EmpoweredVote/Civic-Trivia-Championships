@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { BobbitCivicFactSitter } from './BobbitCivicFactSitter';
+import { BobitCivicFactSitter } from './BobitCivicFactSitter';
 import { setReducedMotion, drawCalls } from '../../test/dom-setup';
 
 /**
@@ -37,12 +37,12 @@ const isOpen = (container: HTMLElement): boolean => bubble(container).style.opac
 
 const reader = (): HTMLElement => screen.getByRole('img', { name: /Bobbit sitting on the divider/i });
 
-describe('BobbitCivicFactSitter — reduced motion', () => {
+describe('BobitCivicFactSitter — reduced motion', () => {
   it('opens the bubble on click when prefers-reduced-motion is set', () => {
     // DEFECT 1. Before the fix this stayed shut forever: no rAF loop runs on this branch, so
     // nothing advanced the machine out of `lookup` and the bubble never showed.
     setReducedMotion(true);
-    const { container } = render(<BobbitCivicFactSitter darkMode={false} />);
+    const { container } = render(<BobitCivicFactSitter darkMode={false} />);
 
     expect(isOpen(container)).toBe(false);
     fireEvent.click(reader());
@@ -51,7 +51,7 @@ describe('BobbitCivicFactSitter — reduced motion', () => {
 
   it('closes again on a second click', () => {
     setReducedMotion(true);
-    const { container } = render(<BobbitCivicFactSitter darkMode={false} />);
+    const { container } = render(<BobitCivicFactSitter darkMode={false} />);
 
     fireEvent.click(reader());
     expect(isOpen(container)).toBe(true);
@@ -61,7 +61,7 @@ describe('BobbitCivicFactSitter — reduced motion', () => {
 
   it('repaints itself on click, because no frame is coming to do it', () => {
     setReducedMotion(true);
-    const { container } = render(<BobbitCivicFactSitter darkMode={false} />);
+    const { container } = render(<BobitCivicFactSitter darkMode={false} />);
     const canvas = container.querySelector('canvas') as HTMLCanvasElement;
 
     const before = drawCalls(canvas).length;
@@ -70,7 +70,7 @@ describe('BobbitCivicFactSitter — reduced motion', () => {
   });
 });
 
-describe('BobbitCivicFactSitter — touch', () => {
+describe('BobitCivicFactSitter — touch', () => {
   it('a tap opens the bubble exactly once', () => {
     // DEFECT 2. jsdom does not synthesize the click a real browser fires after touchend, so
     // this drives the pair the browser would: touchstart, touchend, click. If the touch
@@ -78,7 +78,7 @@ describe('BobbitCivicFactSitter — touch', () => {
     // closes what the tap just opened — which is what shipped, and is only visible on the
     // reduced-motion branch, where settling is synchronous.
     setReducedMotion(true);
-    const { container } = render(<BobbitCivicFactSitter darkMode={false} />);
+    const { container } = render(<BobitCivicFactSitter darkMode={false} />);
     const wrapper = container.firstElementChild as HTMLElement;
 
     fireEvent.touchStart(wrapper);
@@ -90,7 +90,7 @@ describe('BobbitCivicFactSitter — touch', () => {
 
   it('a tap under normal motion does not throw or close what it opens', () => {
     setReducedMotion(false);
-    const { container } = render(<BobbitCivicFactSitter darkMode={false} />);
+    const { container } = render(<BobitCivicFactSitter darkMode={false} />);
     const wrapper = container.firstElementChild as HTMLElement;
 
     fireEvent.touchStart(wrapper);
@@ -108,7 +108,7 @@ describe('BobbitCivicFactSitter — touch', () => {
     // stuck mid-glance. The ref itself is not observable, so what is asserted is that the
     // sequence leaves the component working — a later click still opens the bubble.
     setReducedMotion(true);
-    const { container } = render(<BobbitCivicFactSitter darkMode={false} />);
+    const { container } = render(<BobitCivicFactSitter darkMode={false} />);
     const wrapper = container.firstElementChild as HTMLElement;
 
     fireEvent.touchStart(wrapper);
@@ -119,10 +119,10 @@ describe('BobbitCivicFactSitter — touch', () => {
   });
 });
 
-describe('BobbitCivicFactSitter — dismissal wiring', () => {
+describe('BobitCivicFactSitter — dismissal wiring', () => {
   it('Escape closes the bubble', () => {
     setReducedMotion(true);
-    const { container } = render(<BobbitCivicFactSitter darkMode={false} />);
+    const { container } = render(<BobitCivicFactSitter darkMode={false} />);
 
     fireEvent.click(reader());
     expect(isOpen(container)).toBe(true);
@@ -132,7 +132,7 @@ describe('BobbitCivicFactSitter — dismissal wiring', () => {
 
   it('a mousedown outside closes it, and one inside does not', () => {
     setReducedMotion(true);
-    const { container } = render(<BobbitCivicFactSitter darkMode={false} />);
+    const { container } = render(<BobitCivicFactSitter darkMode={false} />);
 
     fireEvent.click(reader());
     fireEvent.mouseDown(container.firstElementChild as HTMLElement);
@@ -144,7 +144,7 @@ describe('BobbitCivicFactSitter — dismissal wiring', () => {
 
   it('Enter and Space activate it from the keyboard', () => {
     setReducedMotion(true);
-    const { container } = render(<BobbitCivicFactSitter darkMode={false} />);
+    const { container } = render(<BobitCivicFactSitter darkMode={false} />);
 
     fireEvent.keyDown(reader(), { key: 'Enter' });
     expect(isOpen(container)).toBe(true);
@@ -157,7 +157,7 @@ describe('BobbitCivicFactSitter — dismissal wiring', () => {
     // component, this Escape reaches a handler holding a dead setState and React logs — which
     // the setup file turns into a failure.
     setReducedMotion(true);
-    const { container, unmount } = render(<BobbitCivicFactSitter darkMode={false} />);
+    const { container, unmount } = render(<BobitCivicFactSitter darkMode={false} />);
 
     fireEvent.click(reader());
     expect(isOpen(container)).toBe(true);

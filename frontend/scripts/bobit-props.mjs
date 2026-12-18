@@ -32,10 +32,10 @@ const ANGLES = [-32, -20, 0];
 
 async function sheet(page, theme) {
   return page.evaluate(async ([isDark, body, angles]) => {
-    const props = await import('/src/components/bobbits/props.ts');
-    const rig = await import('/src/components/bobbits/leremyRig.ts');
-    const extras = await import('/src/components/bobbits/rigExtras.ts');
-    const geom = await import('/src/components/bobbits/fieldGeometry.ts');
+    const props = await import('/src/components/bobits/props.ts');
+    const rig = await import('/src/components/bobits/leremyRig.ts');
+    const extras = await import('/src/components/bobits/rigExtras.ts');
+    const geom = await import('/src/components/bobits/fieldGeometry.ts');
     const { CFG, computePose, draw, drawShadow } = rig;
     const { ALL_ANIMATIONS, figColor } = extras;
     // NOT a hardcoded 112. A seated figure's pelvis is 8 units above its contact line and a

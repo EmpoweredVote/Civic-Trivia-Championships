@@ -1,7 +1,7 @@
 import { linesFor } from './blueprint';
 import type { StackSide } from './blueprint';
 import { lineEndpoints } from './tableauGeometry';
-import type { Surface } from '../../../components/bobbits/fieldGeometry';
+import type { Surface } from '../../../components/bobits/fieldGeometry';
 
 /**
  * What a bobit can sit on, in the coordinates of the canvas that stack lives in.

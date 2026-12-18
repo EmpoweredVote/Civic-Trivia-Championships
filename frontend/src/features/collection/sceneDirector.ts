@@ -6,10 +6,10 @@
  * description of where somebody is and what they are doing; painting it is somebody else's
  * problem.
  */
-import { cannonMuzzle } from '../../components/bobbits/props';
-import { SMOKE_DUR, FLASH_DUR } from '../../components/bobbits/rigExtras';
+import { cannonMuzzle } from '../../components/bobits/props';
+import { SMOKE_DUR, FLASH_DUR } from '../../components/bobits/rigExtras';
 import type { Beat, Scene, SceneLayer } from './scenes/types';
-import type { Rand } from '../../components/bobbits/wanderReducer';
+import type { Rand } from '../../components/bobits/wanderReducer';
 
 export interface Actor {
   role: string;

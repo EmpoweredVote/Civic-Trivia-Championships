@@ -4,7 +4,7 @@ import { POOL } from './poolEntrances';
 import { TREE_MILESTONE } from './milestone25Tree';
 import { TREE_MILESTONE_MOBILE } from './milestone25Mobile';
 import type { Scene } from './types';
-import type { Rand } from '../../../components/bobbits/wanderReducer';
+import type { Rand } from '../../../components/bobits/wanderReducer';
 
 export { SWIRL, CANNON, POOL, TREE_MILESTONE, TREE_MILESTONE_MOBILE };
 export type { Scene };

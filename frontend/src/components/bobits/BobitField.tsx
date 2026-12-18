@@ -25,7 +25,7 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 /**
  * One canvas, one clock, one rAF, for every Bobit on a screen.
  *
- * Replaces the old per-component BobbitCanvas, which was fine for two figures and wrong for
+ * Replaces the old per-component BobitCanvas, which was fine for two figures and wrong for
  * ninety: each instance owned a canvas AND its own animation loop, so nothing shared a clock
  * and nothing could be batched. Here every figure phases off one shared `t`, and paint order
  * is by ground line so overlap reads as depth.
@@ -107,7 +107,7 @@ export function BobitField({
 
   // The rAF closure reads these refs rather than closing over props, so a fresh `figures`
   // array on every parent render does not restart the animation clock at 0 and make every
-  // figure visibly jump. (BobbitScene and BobbitCardGreeter both carried a comment about
+  // figure visibly jump. (BobitScene and BobitCardGreeter both carried a comment about
   // exactly this hazard; here the fix lives in one place instead of at every call site.)
   const figuresRef = useRef(figures);
   const greetRef = useRef<GreetState>({});

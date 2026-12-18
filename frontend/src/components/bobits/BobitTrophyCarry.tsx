@@ -7,7 +7,7 @@ import type { Pose } from './leremyRig';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
 // Standing-family poses (walk/carry/heave/greet) plant their feet ~112 raw units below the
-// pelvis — same constant used throughout the other Bobbit scenes.
+// pelvis — same constant used throughout the other Bobit scenes.
 const PELVIS_STAND = 112;
 
 // carryGrip's arm angles are fixed, so its hands sit at a near-constant height relative to the
@@ -24,7 +24,7 @@ const CARRY_HAND_Y = (CARRY_REF_REAR.hR.y + CARRY_REF_LEAD.hL.y) / 2;
 type Phase = 'walk' | 'lowering' | 'rising1' | 'waving' | 'lowering2' | 'rising2' | 'offstage';
 
 const RISE_DUR = 0.6;
-const TROPHY_SIZE_MULT = 2; // trophy drawn twice figure-scale — a prop, not a third Bobbit
+const TROPHY_SIZE_MULT = 2; // trophy drawn twice figure-scale — a prop, not a third Bobit
 const WAVE_DUR = 2.6;
 const OFFSTAGE_MIN = 2;
 const OFFSTAGE_MAX = 4.5;
@@ -45,7 +45,7 @@ interface SceneState {
   phaseT: number;
 }
 
-interface BobbitTrophyCarryProps {
+interface BobitTrophyCarryProps {
   darkMode: boolean;
   isMobile: boolean;
 }
@@ -64,7 +64,7 @@ interface BobbitTrophyCarryProps {
  * The cost of staying is one extra rAF for one scene, which the crowd performance work does
  * not care about. Revisit if this ever needs to share state with the crowd.
  */
-export function BobbitTrophyCarry({ darkMode, isMobile }: BobbitTrophyCarryProps) {
+export function BobitTrophyCarry({ darkMode, isMobile }: BobitTrophyCarryProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const widthRef = useRef(0);
   const stateRef = useRef<SceneState | null>(null);

@@ -126,7 +126,7 @@ export function GameScreen({
   const timerScale = Math.min(1.5, Math.max(1, viewportWidth / 1280));
   const timerSizeFull = Math.round(80 * timerScale);
   const timerSizeSmall = Math.round(56 * timerScale);
-  // Same breakpoint BobbitCivicFactSitter uses to pick a bobit scale.
+  // Same breakpoint BobitCivicFactSitter uses to pick a bobit scale.
   const isMobile = viewportWidth < 640;
 
   /**

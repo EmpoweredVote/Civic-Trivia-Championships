@@ -1,5 +1,5 @@
-import type { FieldFigure, Surface } from '../../components/bobbits/fieldGeometry';
-import { figColor } from '../../components/bobbits/rigExtras';
+import type { FieldFigure, Surface } from '../../components/bobits/fieldGeometry';
+import { figColor } from '../../components/bobits/rigExtras';
 import { toneOf, hashId, slotOrder } from './crowdIdentity';
 import { agentPlacement, CROWD_CAP, HEADROOM_UNITS } from './crowdLayout';
 import type { CrowdBand } from './crowdLayout';

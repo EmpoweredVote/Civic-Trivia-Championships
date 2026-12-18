@@ -84,7 +84,7 @@ budget, not a formality.
   to a commit with at least one file under `frontend/`, and the one commit
   without (`b3d1bb8`, a docs rewrite) produced nothing. Beware the misleading
   case — `713fa75` is titled `docs(bobits): ...` and did deploy, because it also
-  changed `BobbitCivicFactSitter.tsx`. **Judge by the file list, never the commit
+  changed `BobitCivicFactSitter.tsx`. **Judge by the file list, never the commit
   message.**
 
   Consequences: doc commits to this repo are free and cannot break production;

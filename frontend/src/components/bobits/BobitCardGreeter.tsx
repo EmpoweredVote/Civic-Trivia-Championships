@@ -3,20 +3,20 @@ import { BobitField } from './BobitField';
 import type { FieldFigure } from './fieldGeometry';
 import { figColor } from './rigExtras';
 
-interface BobbitCardGreeterProps {
+interface BobitCardGreeterProps {
   darkMode: boolean;
   isMobile: boolean;
 }
 
 /**
- * A single Bobbit perched on the top edge of whatever card this is placed over — seated,
+ * A single Bobit perched on the top edge of whatever card this is placed over — seated,
  * legs dangling onto the card below. At rest it just sits; hovering makes it wave, which
  * BobitField supplies for free by swapping a hovered seated figure to `greetseat`. Render as
  * a SIBLING of the card (inside a shared position:relative wrapper), not as its descendant —
  * the card's own overflow:hidden would otherwise clip the head/arm poking up above its edge.
  */
-export function BobbitCardGreeter({ darkMode, isMobile }: BobbitCardGreeterProps) {
-  // Same scale as every other Bobbit instance (hero trophy-carry, collections pair).
+export function BobitCardGreeter({ darkMode, isMobile }: BobitCardGreeterProps) {
+  // Same scale as every other Bobit instance (hero trophy-carry, collections pair).
   const scale = isMobile ? 0.22 : 0.28;
   const width = isMobile ? 88 : 104;
   // seatFromTop must clear the head + raised wave arm above the seat line — kept at the

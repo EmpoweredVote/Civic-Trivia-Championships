@@ -3,7 +3,7 @@ import { canvasOf, tableauFigures } from '../crowdFigures';
 import { crowdInit } from '../crowdReducer';
 import { bandFor } from '../crowdLayout';
 import type { Agent, Activity } from '../crowdAgents';
-import type { Surface } from '../../../components/bobbits/fieldGeometry';
+import type { Surface } from '../../../components/bobits/fieldGeometry';
 
 const LEFT: Surface[] = [{ id: 'tableau:left:12', left: 10, right: 90, y: 300, rootX: 10 }];
 const RIGHT: Surface[] = [{ id: 'tableau:right:6', left: 10, right: 90, y: 300, rootX: 90 }];

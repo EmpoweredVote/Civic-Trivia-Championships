@@ -384,7 +384,7 @@ function drawStar(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: numb
  * pedestal. Geometry ported directly from civic-trivia-logo-dark.svg's trophy paths
  * (right-aligned decoration, ~x:587-674 y:0-166 in the source), re-centered so x=0 is the
  * pedestal's own center and y=0 is its bottom edge, then scaled by 166 units -> ~48 raw
- * units so it sits correctly among the Bobbit figures (head radius 30, standing height ~195).
+ * units so it sits correctly among the Bobit figures (head radius 30, standing height ~195).
  * `s` is the same raw-unit scale factor used for the figures.
  */
 export function drawTrophy(ctx: CanvasRenderingContext2D, x: number, y: number, s: number) {

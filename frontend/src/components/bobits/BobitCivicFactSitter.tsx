@@ -81,7 +81,7 @@ function poseFor(state: ReaderState, t: number): Pose {
 }
 
 
-interface BobbitCivicFactSitterProps {
+interface BobitCivicFactSitterProps {
   darkMode: boolean;
 }
 
@@ -127,7 +127,7 @@ interface BobbitCivicFactSitterProps {
  * renders on touch devices at >=640px — tablets, touchscreen laptops — where a tap is the only
  * way to reach the quote.
  */
-export function BobbitCivicFactSitter({ darkMode }: BobbitCivicFactSitterProps) {
+export function BobitCivicFactSitter({ darkMode }: BobitCivicFactSitterProps) {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const widthRef = useRef(0);

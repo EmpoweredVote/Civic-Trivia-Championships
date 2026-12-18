@@ -98,8 +98,8 @@ async function poseSheet(browser) {
 
   for (const theme of ['light', 'dark']) {
     const buf = await page.evaluate(async (dark) => {
-      const rig = await import('/src/components/bobbits/leremyRig.ts');
-      const extras = await import('/src/components/bobbits/rigExtras.ts');
+      const rig = await import('/src/components/bobits/leremyRig.ts');
+      const extras = await import('/src/components/bobits/rigExtras.ts');
       const { CFG, computePose, draw, drawShadow } = rig;
       const { ALL_ANIMATIONS, figColor } = extras;
 

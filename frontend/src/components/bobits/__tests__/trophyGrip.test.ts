@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { ANIMATIONS, CFG, computePose } from '../leremyRig';
 import { ALL_ANIMATIONS, GRIP_HAND_SPAN_UNITS } from '../rigExtras';
 
-/** Mirrors BobbitTrophyCarry: rear sits gap units left of lead, both on the same pose. */
+/** Mirrors BobitTrophyCarry: rear sits gap units left of lead, both on the same pose. */
 const GAP_UNITS = 150;
 
 /** Pedestal half-width in rig units: drawTrophy's 12.5 at TROPHY_SIZE_MULT = 2. */
@@ -55,7 +55,7 @@ function idleArms(t: number) {
 
 /**
  * A pedestal CORNER is two-dimensional, so both axes are checked against the same tolerance:
- * the pedestal rides the hands' own midpoint in x (BobbitTrophyCarry's trophyX) and their own
+ * the pedestal rides the hands' own midpoint in x (BobitTrophyCarry's trophyX) and their own
  * average in y (its trophyY / CARRY_HAND_Y), so each hand must land within TOLERANCE of the
  * corner that midpoint implies. Checking x alone passed happily while the two hands sat 26-32
  * units apart vertically -- see the tuning log on carryGrip in rigExtras.ts.
