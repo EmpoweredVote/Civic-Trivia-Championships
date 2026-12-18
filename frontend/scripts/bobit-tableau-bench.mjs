@@ -28,7 +28,7 @@ const BASE = process.env.SHOTS_URL || 'http://localhost:5173';
 const THROTTLE = Number(process.env.BENCH_THROTTLE || 20);
 const FRAMES = 300;
 
-const browser = await chromium.launch({ args: ['--no-sandbox'] });
+const browser = await chromium.launch({ args: ['--no-sandbox'], ...(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}) });
 
 for (const [label, width, owned] of [
   // Same viewport, empty room: the page's own cost, so the rows below can be read as a delta

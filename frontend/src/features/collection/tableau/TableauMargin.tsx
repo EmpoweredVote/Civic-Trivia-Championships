@@ -118,6 +118,7 @@ export function TableauMargin({
         height={box.height}
         repaintKey={repaintKey}
         interactive
+        crowd
       />
     </div>
   );

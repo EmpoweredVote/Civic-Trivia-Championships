@@ -98,10 +98,11 @@ async function poseSheet(browser) {
 
   for (const theme of ['light', 'dark']) {
     const buf = await page.evaluate(async (dark) => {
-      const rig = await import('/src/components/bobits/leremyRig.ts');
+      const rig = await import('/@id/@empoweredvote/ev-ui/bobit');
       const extras = await import('/src/components/bobits/rigExtras.ts');
       const { CFG, computePose, draw, drawShadow } = rig;
-      const { ALL_ANIMATIONS, figColor } = extras;
+      const { figColor } = extras;
+      const { ALL_ANIMATIONS } = rig;
 
       const W = 1240, H = 1560, S = 1.1;
       const canvas = document.createElement('canvas');
@@ -116,11 +117,11 @@ async function poseSheet(browser) {
         const anim = ALL_ANIMATIONS[key];
         const pose = anim.frame(t, vars);
         const color = figColor(vars && vars.hand === 'L' ? 1 : 0, dark);
-        drawShadow(c, x, y, 16 * S);
+        drawShadow(c, x, y, 16 * S, extras.SHADOW_INK);
         c.save();
         c.translate(x, y - 112 * S);
         c.scale(S, S);
-        draw(c, computePose(pose, CFG, { x: 0, y: 0 }), CFG, { color });
+        draw(c, computePose(pose, CFG, { x: 0, y: 0 }), CFG, { color, rim: 2, scale: S, dpr: 2 });
         c.restore();
         if (label) {
           c.fillStyle = dark ? '#94A3B8' : '#475569';
@@ -185,7 +186,7 @@ async function poseSheet(browser) {
 
 async function run() {
   await mkdir(OUT, { recursive: true });
-  const browser = await chromium.launch({ args: ['--no-sandbox'] });
+  const browser = await chromium.launch({ args: ['--no-sandbox'], ...(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}) });
 
   for (const [label, viewport] of [
     ['desktop', { width: 1440, height: 900 }],

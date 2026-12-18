@@ -4,7 +4,7 @@ import { CANNON } from '../scenes/arrival02Cannon';
 import { POOL } from '../scenes/poolEntrances';
 import { sceneForArrival, ALL_SCENES } from '../scenes/index';
 import type { Scene } from '../scenes/types';
-import { ALL_ANIMATIONS } from '../../../components/bobits/rigExtras';
+import { ALL_ANIMATIONS } from '@empoweredvote/ev-ui/bobit';
 import { directorInit, startScene, directorStep, actorsOf } from '../sceneDirector';
 import { cannonMuzzle } from '../../../components/bobits/props';
 

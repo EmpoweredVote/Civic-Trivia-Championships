@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ALL_ANIMATIONS, BOW_CYCLE } from '../rigExtras';
-import { computePose, REST } from '../leremyRig';
+import { ALL_ANIMATIONS, BOW_CYCLE, computePose, REST } from '@empoweredvote/ev-ui/bobit';
 import { pelvisOffset } from '../fieldGeometry';
 
 /**

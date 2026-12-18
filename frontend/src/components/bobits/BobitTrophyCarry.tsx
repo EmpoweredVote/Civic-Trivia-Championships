@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react';
 import {
-  ANIMATIONS, CFG, computePose, draw, drawShadow, heaveBend,
-} from './leremyRig';
-import { ALL_ANIMATIONS, drawTrophy, figColor } from './rigExtras';
-import type { Pose } from './leremyRig';
+  ALL_ANIMATIONS, ANIMATIONS, CFG, computePose, draw, drawShadow, heaveBend,
+} from '@empoweredvote/ev-ui/bobit';
+import type { Pose } from '@empoweredvote/ev-ui/bobit';
+import { drawTrophy, figColor, SHADOW_INK } from './rigExtras';
+import { poseAt } from './fieldGeometry';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
 // Standing-family poses (walk/carry/heave/greet) plant their feet ~112 raw units below the
@@ -17,8 +18,8 @@ const PELVIS_STAND = 112;
 // to come from the two GRIPPING hands (rear's right, lead's left) and not from one pose's
 // two hands -- averaging a gripping hand with an idle one would put the trophy's rest height
 // halfway between the pedestal and somebody's hip.
-const CARRY_REF_REAR = computePose(ALL_ANIMATIONS.carryGrip.frame(0, { hand: 'R' }), CFG, { x: 0, y: 0 });
-const CARRY_REF_LEAD = computePose(ALL_ANIMATIONS.carryGrip.frame(0, { hand: 'L' }), CFG, { x: 0, y: 0 });
+const CARRY_REF_REAR = computePose(poseAt(ALL_ANIMATIONS.carryGrip, 0, { hand: 'R' }), CFG, { x: 0, y: 0 });
+const CARRY_REF_LEAD = computePose(poseAt(ALL_ANIMATIONS.carryGrip, 0, { hand: 'L' }), CFG, { x: 0, y: 0 });
 const CARRY_HAND_Y = (CARRY_REF_REAR.hR.y + CARRY_REF_LEAD.hL.y) / 2;
 
 type Phase = 'walk' | 'lowering' | 'rising1' | 'waving' | 'lowering2' | 'rising2' | 'offstage';
@@ -123,7 +124,7 @@ export function BobitTrophyCarry({ darkMode, isMobile }: BobitTrophyCarryProps) 
       ctx!.translate(figX, groundY - PELVIS_STAND * scale);
       ctx!.scale(scale, scale);
       const j = computePose(pose, CFG, { x: 0, y: 0 });
-      draw(ctx!, j, CFG, { color });
+      draw(ctx!, j, CFG, { color, rim: 2, scale, dpr });
       ctx!.restore();
     }
 
@@ -145,15 +146,15 @@ export function BobitTrophyCarry({ darkMode, isMobile }: BobitTrophyCarryProps) 
         const gaitClock = st.walkClock * gaitRate;
         // Each carrier grips with the arm facing the other: rear is on the left so it reaches
         // right, lead is on the right so it reaches left. The outer arm hangs.
-        leadPose = ALL_ANIMATIONS.carryGrip.frame(gaitClock, { hand: 'L' });
-        rearPose = ALL_ANIMATIONS.carryGrip.frame(gaitClock + 0.16, { hand: 'R' });
+        leadPose = poseAt(ALL_ANIMATIONS.carryGrip, gaitClock, { hand: 'L' });
+        rearPose = poseAt(ALL_ANIMATIONS.carryGrip, gaitClock + 0.16, { hand: 'R' });
       } else if (st.phase === 'lowering') {
         leadPose = rearPose = ANIMATIONS.heave.frame(st.phaseT);
       } else if (st.phase === 'rising1') {
         leadPose = rearPose = ANIMATIONS.heave.frame(RISE_DUR + st.phaseT);
       } else if (st.phase === 'waving') {
-        leadPose = ANIMATIONS.greet.frame(st.phaseT, { hand: 'L', hz: 1.7 });
-        rearPose = ANIMATIONS.greet.frame(st.phaseT, { hand: 'R', hz: 1.4 });
+        leadPose = poseAt(ANIMATIONS.greet, st.phaseT, { hand: 'L', hz: 1.7 });
+        rearPose = poseAt(ANIMATIONS.greet, st.phaseT, { hand: 'R', hz: 1.4 });
       } else if (st.phase === 'lowering2') {
         leadPose = rearPose = ANIMATIONS.heave.frame(st.phaseT);
       } else if (st.phase === 'rising2') {
@@ -166,8 +167,8 @@ export function BobitTrophyCarry({ darkMode, isMobile }: BobitTrophyCarryProps) 
       const onScreen = st.phase !== 'offstage';
 
       if (onScreen) {
-        drawShadow(ctx!, rearX, groundY, 12 * scale);
-        drawShadow(ctx!, leadX, groundY, 12 * scale);
+        drawShadow(ctx!, rearX, groundY, 12 * scale, SHADOW_INK);
+        drawShadow(ctx!, leadX, groundY, 12 * scale, SHADOW_INK);
 
         const jRear = poseAndHand(rearPose);
         const jLead = poseAndHand(leadPose);

@@ -286,6 +286,7 @@ export function RecapCrowd({ slug, darkMode, isMobile, newBobitIds }: RecapCrowd
         propsFor={propsFor}
         height={band.height}
         interactive
+        crowd
       />
       {overflow > 0 && (
         <span

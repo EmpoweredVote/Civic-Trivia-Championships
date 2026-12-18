@@ -21,7 +21,7 @@ const FRAMES = 600;
 const WARMUP = 120;
 const THROTTLE = Number(process.env.BENCH_THROTTLE || 4);   // mid-tier phone approximation
 
-const browser = await chromium.launch({ args: ['--no-sandbox'] });
+const browser = await chromium.launch({ args: ['--no-sandbox'], ...(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}) });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 
 // Vite serves the app at /, and its module graph from the same origin. Loading the page first
@@ -36,7 +36,7 @@ const results = await page.evaluate(async ({ casts, residents, frames, warmup })
   const figuresMod = await import('/src/features/collection/crowdFigures.ts');
   const layoutMod = await import('/src/features/collection/crowdLayout.ts');
   const reducerMod = await import('/src/features/collection/crowdReducer.ts');
-  const rigMod = await import('/src/components/bobits/leremyRig.ts');
+  const rigMod = await import('/@id/@empoweredvote/ev-ui/bobit');
   const extrasMod = await import('/src/components/bobits/rigExtras.ts');
   const geoMod = await import('/src/components/bobits/fieldGeometry.ts');
 
@@ -44,8 +44,8 @@ const results = await page.evaluate(async ({ casts, residents, frames, warmup })
   const { crowdFigures } = figuresMod;
   const { bandFor } = layoutMod;
   const { crowdInit, crowdApply, crowdStep } = reducerMod;
-  const { CFG, computePose, draw, drawBatched, canBatch, drawShadow } = rigMod;
-  const { ALL_ANIMATIONS } = extrasMod;
+  const { CFG, computePose, draw, drawShadow, createLayer, ALL_ANIMATIONS } = rigMod;
+  const { SHADOW_INK } = extrasMod;
   const { sortByDepth, pelvisOffset } = geoMod;
 
   const band = bandFor(false);
@@ -59,23 +59,54 @@ const results = await page.evaluate(async ({ casts, residents, frames, warmup })
   const ctx = canvas.getContext('2d');
   ctx.scale(1.5, 1.5);
 
-  /** BobitField's paint loop, reproduced call for call. */
+  /**
+   * BobitField's crowd paint loop (`crowd` prop), reproduced call for call: shadows on the
+   * canvas, then every figure through one ev-ui layer with 1px rims, placed by its joints.
+   * A figure carrying a built-in prop is drawn alone between two layer flushes.
+   */
+  const layer = createLayer(canvas);
+  const KEYS = ['P', 'M', 'N', 'H', 'shoulderC', 'sR', 'sL', 'eR', 'hR', 'eL', 'hL',
+    'hipR', 'hipL', 'kR', 'kL', 'fR', 'fL'];
+  const place = (j, ox, oy, s, flip) => {
+    const sx = flip ? -s : s;
+    const o = { ...j };
+    for (const k of KEYS) o[k] = { x: ox + j[k].x * sx, y: oy + j[k].y * s };
+    return o;
+  };
+  const scaled = s => ({
+    ...CFG, R: CFG.R * s, neckW: CFG.neckW * s, torsoW: CFG.torsoW * s,
+    armW: CFG.armW * s, legW: CFG.legW * s,
+  });
+  const PROP_FLAGS = ['mega', 'book', 'phone', 'swirl', 'laptop', 'chair', 'desk', 'cane', 'paddle'];
   const paint = (figs, t) => {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const list = [];
     for (const f of sortByDepth(figs)) {
       const anim = ALL_ANIMATIONS[f.anim];
       if (!anim) continue;
       const pose = anim.frame(t + (f.phase || 0), f.vars);
-      if (f.shadow !== false) drawShadow(ctx, f.x, f.groundY, 16 * f.scale);
       const opts = { color: f.color, time: t, ...f.props };
-      ctx.save();
-      ctx.translate(f.x, f.groundY - pelvisOffset(f.anim) * f.scale);
-      ctx.scale(f.flip ? -f.scale : f.scale, f.scale);
-      const joints = computePose(pose, CFG, { x: 0, y: 0 });
-      if (canBatch(opts)) drawBatched(ctx, joints, CFG, f.color);
-      else draw(ctx, joints, CFG, opts);
-      ctx.restore();
+      for (const k of PROP_FLAGS) if (anim[k]) opts[k] = true;
+      if (anim.arm) opts.arm = anim.arm;
+      list.push({ f, pose, opts, oy: f.groundY - pelvisOffset(f.anim) * f.scale });
     }
+    for (const { f } of list) if (f.shadow !== false) drawShadow(ctx, f.x, f.groundY, 16 * f.scale, SHADOW_INK);
+    layer.begin();
+    for (const { f, pose, opts, oy } of list) {
+      if (PROP_FLAGS.some(k => opts[k]) || opts.prop) {
+        layer.end();
+        ctx.save();
+        ctx.translate(f.x, oy);
+        ctx.scale(f.flip ? -f.scale : f.scale, f.scale);
+        draw(ctx, computePose(pose, CFG, { x: 0, y: 0 }), CFG, { ...opts, rim: 1, scale: f.scale, dpr: 1.5 });
+        ctx.restore();
+        layer.begin();
+        continue;
+      }
+      layer.add(place(computePose(pose, CFG, { x: 0, y: 0 }), f.x, oy, f.scale, !!f.flip), scaled(f.scale),
+        { ...opts, rim: 1, scale: 1, dpr: 1.5, groundY: f.groundY });
+    }
+    layer.end();
   };
 
   const out = [];

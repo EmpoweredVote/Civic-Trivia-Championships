@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ALL_ANIMATIONS } from '../rigExtras';
+import { ALL_ANIMATIONS } from '@empoweredvote/ev-ui/bobit';
 import { pelvisOffset } from '../fieldGeometry';
 
 describe('the card greeter rest pose', () => {

@@ -1,12 +1,16 @@
 import { useEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
-import { CFG, computePose, draw, drawBatched, canBatch, drawShadow, drawSmoke } from './leremyRig';
-import { ALL_ANIMATIONS } from './rigExtras';
-import { pelvisOffset, sortByDepth, figureBounds, resolveX, resolveAnimKey } from './fieldGeometry';
+import {
+  ALL_ANIMATIONS, CFG, computePose, createLayer, draw, drawShadow, drawSmoke,
+} from '@empoweredvote/ev-ui/bobit';
+import type { Cfg, DrawOpts, Joints, Pose } from '@empoweredvote/ev-ui/bobit';
+import {
+  pelvisOffset, sortByDepth, figureBounds, resolveX, resolveAnimKey, poseAt,
+} from './fieldGeometry';
 import type { FieldFigure, FieldProp, FieldEffect } from './fieldGeometry';
 import { drawCannon } from './props';
 import { drawTableau } from '../../features/collection/tableau/drawTableau';
-import { drawSmokePuff, SMOKE_DUR, FLASH_DUR } from './rigExtras';
+import { drawSmokePuff, SMOKE_DUR, FLASH_DUR, POOF_SMOKE, SHADOW_INK } from './rigExtras';
 import { figureAtPoint } from './hitTest';
 import { greetReduce, isGreeting, greetClock, greetingIds } from './greetReducer';
 import type { GreetState } from './greetReducer';
@@ -59,6 +63,12 @@ interface BobitFieldProps {
    */
   repaintKey?: number;
   /**
+   * A crowd: many figures per frame (CollectionCrowd's band, the recap, the tableau margins).
+   * Crowds draw through one shared ev-ui layer with 1px rims, composited once per frame;
+   * otherwise each figure draws on its own with the single-figure 2px rim.
+   */
+  crowd?: boolean;
+  /**
    * Per-frame figure source, called once at the top of each frame. `width` is the field's
    * measured width; `greeting` is the PREVIOUS frame's greeting set, because hover is resolved
    * after this call (hover needs positions, and positions would then need hover). One frame of
@@ -97,9 +107,49 @@ const DPR_CAP = 1.5;
 /** Half-width of the alpha window sampled around the cursor, in css px. Matches ev-figures.js. */
 const INK_PAD = 6;
 
+/** Rim widths in CSS px: a figure on its own, and one in a crowd (the engine's defaults). */
+const RIM_SINGLE = 2;
+const RIM_CROWD = 1;
+
+const JOINT_KEYS = [
+  'P', 'M', 'N', 'H', 'shoulderC', 'sR', 'sL', 'eR', 'hR', 'eL', 'hL',
+  'hipR', 'hipL', 'kR', 'kL', 'fR', 'fL',
+] as const;
+
+/**
+ * Joints computed in figure units, moved to their place on the field (CSS px): scaled, flipped
+ * about the figure's own x, and translated. The crowd layer draws every figure with ONE
+ * transform (the canvas's dpr), so each figure's own transform has to live in its joints.
+ */
+function placeJoints(j: Joints, ox: number, oy: number, s: number, flip: boolean): Joints {
+  const sx = flip ? -s : s;
+  const out = { ...j };
+  for (const k of JOINT_KEYS) out[k] = { x: ox + j[k].x * sx, y: oy + j[k].y * s };
+  return out;
+}
+
+/** CFG with its drawn widths scaled, to go with `placeJoints`. Lengths only feed computePose. */
+function scaledCfg(s: number): Cfg {
+  return {
+    ...CFG,
+    R: CFG.R * s, neckW: CFG.neckW * s, torsoW: CFG.torsoW * s,
+    armW: CFG.armW * s, legW: CFG.legW * s,
+  };
+}
+
+/**
+ * Built-in props are drawn at fixed sizes in figure units, which placed (CSS px) joints cannot
+ * express. A crowd figure carrying one is drawn on its own, at its own transform, between two
+ * layer flushes -- so depth order still holds. Rare in a crowd (a scene's `spent` swirl).
+ */
+function hasBuiltInProp(o: DrawOpts): boolean {
+  return !!(o.mega || o.book || o.phone || o.swirl || o.laptop || o.chair || o.desk
+    || o.cane || o.paddle || o.prop);
+}
+
 export function BobitField({
   figures, height, animate = true, interactive = false, onFigureClick, bubbles, figuresFor,
-  propsList, propsFor, effectsFor, repaintKey,
+  propsList, propsFor, effectsFor, repaintKey, crowd = false,
   className, style,
 }: BobitFieldProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -185,19 +235,22 @@ export function BobitField({
     // canvas clears it, and without a repaint the band simply went blank.
     let ro: ResizeObserver | null = null;
 
-    /** Draw one figure at its own place on the field. */
-    const paint = (
-      c: CanvasRenderingContext2D, f: FieldFigure, t: number, greeting: boolean, gclock: number,
-    ) => {
+    const layer = crowd ? createLayer(canvas) : null;
+
+    interface Resolved {
+      f: FieldFigure; pose: Pose; opts: DrawOpts; originY: number;
+    }
+
+    /** What a figure looks like this frame: its pose, its draw options and its pelvis line. */
+    const resolve = (
+      f: FieldFigure, t: number, greeting: boolean, gclock: number,
+    ): Resolved | null => {
       const animKey = resolveAnimKey(f, greeting, !!ALL_ANIMATIONS[f.anim]?.seated);
       const anim = ALL_ANIMATIONS[animKey] || ALL_ANIMATIONS[f.anim];
-      if (!anim) return;
+      if (!anim) return null;
 
-      const pose = anim.frame(greeting ? gclock : t + (f.phase || 0), f.vars);
-      const groundY = f.groundY;
-      if (f.shadow !== false) drawShadow(c, f.x, groundY, 16 * f.scale);
-
-      const opts = {
+      const pose = poseAt(anim, greeting ? gclock : t + (f.phase || 0), f.vars);
+      const opts: DrawOpts = {
         color: f.color,
         time: t,
         ...(anim.book ? { book: true } : {}),
@@ -208,19 +261,60 @@ export function BobitField({
         ...(anim.cane ? { cane: true } : {}),
         ...(anim.paddle ? { paddle: true } : {}),
         ...(anim.mega ? { mega: true } : {}),
-        ...(anim.arm ? { arm: anim.arm } : {}),
+        ...(anim.arm ? { arm: anim.arm as 'L' | 'R' } : {}),
         ...f.props,
       };
+      return { f, pose, opts, originY: f.groundY - pelvisOffset(animKey) * f.scale };
+    };
 
+    /** One figure at its own transform, rimmed on its own (`draw`'s offscreen path). */
+    const drawAlone = (c: CanvasRenderingContext2D, r: Resolved, rim: number, dprNow: number) => {
+      const { f } = r;
       c.save();
-      c.translate(f.x, groundY - pelvisOffset(animKey) * f.scale);
+      c.translate(f.x, r.originY);
       c.scale(f.flip ? -f.scale : f.scale, f.scale);
-      const joints = computePose(pose, CFG, { x: 0, y: 0 });
-      // A plain figure takes the batched path: same pixels, four canvas calls instead of
-      // fifteen. Anything with a prop keeps the ordered path, where the ordering matters.
-      if (canBatch(opts)) drawBatched(c, joints, CFG, f.color);
-      else draw(c, joints, CFG, opts);
+      draw(c, computePose(r.pose, CFG, { x: 0, y: 0 }), CFG, {
+        ...r.opts, rim, scale: f.scale, dpr: dprNow,
+      });
       c.restore();
+    };
+
+    /** Draw one figure, shadow first, at its own place on the field. */
+    const paint = (
+      c: CanvasRenderingContext2D, f: FieldFigure, t: number, greeting: boolean, gclock: number,
+      rim = RIM_SINGLE, dprNow = dpr,
+    ) => {
+      const r = resolve(f, t, greeting, gclock);
+      if (!r) return;
+      if (f.shadow !== false) drawShadow(c, f.x, f.groundY, 16 * f.scale, SHADOW_INK);
+      drawAlone(c, r, rim, dprNow);
+    };
+
+    /**
+     * A crowd frame: every shadow on the canvas first, then the figures through the shared
+     * layer, back to front, each cutting a 1px rim into the figures behind it. `list` arrives
+     * in depth order already.
+     */
+    const paintCrowd = (list: Resolved[]) => {
+      for (const r of list) {
+        if (r.f.shadow !== false) drawShadow(ctx, r.f.x, r.f.groundY, 16 * r.f.scale, SHADOW_INK);
+      }
+      if (!layer) return;
+      layer.begin();
+      for (const r of list) {
+        const { f } = r;
+        if (hasBuiltInProp(r.opts)) {
+          layer.end();
+          drawAlone(ctx, r, RIM_CROWD, dpr);
+          layer.begin();
+          continue;
+        }
+        const j = placeJoints(computePose(r.pose, CFG, { x: 0, y: 0 }), f.x, r.originY, f.scale, !!f.flip);
+        layer.add(j, scaledCfg(f.scale), {
+          ...r.opts, rim: RIM_CROWD, scale: 1, dpr, groundY: f.groundY,
+        });
+      }
+      layer.end();
     };
 
     /**
@@ -246,7 +340,8 @@ export function BobitField({
       sc.clearRect(0, 0, w, h);
       sc.translate(-b.left, -b.top);
       const greeting = isGreeting(greetRef.current, f.id);
-      paint(sc, f, clockRef.current, greeting, greetClock(greetRef.current, f.id));
+      // Unrimmed: the ink test wants the whole silhouette, gaps included.
+      paint(sc, f, clockRef.current, greeting, greetClock(greetRef.current, f.id), 0, 1);
 
       const lx = Math.round(px - b.left);
       const ly = Math.round(py - b.top);
@@ -355,21 +450,27 @@ export function BobitField({
         }
       }
 
+      const crowdList: Resolved[] = [];
+      const place = (f: FieldFigure, ft: number, greeting: boolean, gclock: number) => {
+        if (!layer) { paint(ctx, f, ft, greeting, gclock); return; }
+        const r = resolve(f, ft, greeting, gclock);
+        if (r) crowdList.push(r);
+      };
       for (const f of sortByDepth(visible)) {
         const run = fleeRef.current[f.id];
         if (run) {
           if (run.gone) continue;
-          paint(ctx, { ...f, x: run.x, anim: 'scurry', flip: run.dir > 0 }, t, false, 0);
+          place({ ...f, x: run.x, anim: 'scurry', flip: run.dir > 0 }, t, false, 0);
           continue;
         }
-        paint(
-          ctx,
+        place(
           f,
           frozen ? stunClockRef.current : t,
           !frozen && isGreeting(greetRef.current, f.id),
           greetClock(greetRef.current, f.id),
         );
       }
+      if (layer) paintCrowd(crowdList);
       if (!frozen) stunClockRef.current = t;
 
       for (const f of all) {
@@ -386,7 +487,7 @@ export function BobitField({
           // disc that blinks out.
           const alpha = Math.max(0, 1 - e.t / SMOKE_DUR);
           drawSmokePuff(
-            ctx, e.x, e.y, e.spread * (0.6 + e.t), alpha, e.id.length, t, e.color || '#8A8F98',
+            ctx, e.x, e.y, e.spread * (0.6 + e.t), alpha, e.id.length, t, e.color || POOF_SMOKE,
           );
         } else {
           // A hard white disc that dies fast: the MOMENT of arrival, not a glow around it.
@@ -430,7 +531,7 @@ export function BobitField({
       ro?.disconnect();
       cancelAnimationFrame(rafId);
     };
-  }, [height, running, interactive, repaintKey]);
+  }, [height, running, interactive, repaintKey, crowd]);
 
   // ── pointer wiring ────────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -621,13 +722,13 @@ function drawPoofSmoke(ctx: CanvasRenderingContext2D, poof: PoofState, figures: 
     const k = Math.min(1, poof.t / POOF_HOLD);
     let spread = 12 + k * k * 22;
     if (k > 0.7) spread *= 1 - (k - 0.7) * 1.2;
-    drawSmoke(ctx, anchor.x, anchor.y, spread, 0.12 + k * 0.7, seed, poof.t);
+    drawSmoke(ctx, anchor.x, anchor.y, spread, 0.12 + k * 0.7, seed, poof.t, POOF_SMOKE);
   } else if (poof.phase === 'fizzle') {
     const f = Math.max(0, 1 - poof.t / 0.4);
-    drawSmoke(ctx, anchor.x, anchor.y, 20 * f, 0.5 * f, seed, poof.t);
+    drawSmoke(ctx, anchor.x, anchor.y, 20 * f, 0.5 * f, seed, poof.t, POOF_SMOKE);
   } else if (poof.phase === 'poof') {
     const b = Math.min(1, poof.t / POOF_BURST);
-    drawSmoke(ctx, anchor.x, anchor.y - 10, 58 + b * 70, 1 - b, seed, poof.t);
+    drawSmoke(ctx, anchor.x, anchor.y - 10, 58 + b * 70, 1 - b, seed, poof.t, POOF_SMOKE);
   }
 }
 

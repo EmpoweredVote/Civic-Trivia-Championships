@@ -827,6 +827,7 @@ export function CollectionCrowd({
         effectsFor={effectsFor}
         height={height}
         interactive
+        crowd
         repaintKey={repaintKey}
         /* The band joins the positioned layer, LAST, so the crowd paints in front of the
            tableau and the floor line.

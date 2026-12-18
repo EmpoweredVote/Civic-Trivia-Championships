@@ -33,11 +33,12 @@ const ANGLES = [-32, -20, 0];
 async function sheet(page, theme) {
   return page.evaluate(async ([isDark, body, angles]) => {
     const props = await import('/src/components/bobits/props.ts');
-    const rig = await import('/src/components/bobits/leremyRig.ts');
+    const rig = await import('/@id/@empoweredvote/ev-ui/bobit');
     const extras = await import('/src/components/bobits/rigExtras.ts');
     const geom = await import('/src/components/bobits/fieldGeometry.ts');
     const { CFG, computePose, draw, drawShadow } = rig;
-    const { ALL_ANIMATIONS, figColor } = extras;
+    const { figColor } = extras;
+    const { ALL_ANIMATIONS } = rig;
     // NOT a hardcoded 112. A seated figure's pelvis is 8 units above its contact line and a
     // standing one's is 112 -- the same 104-unit trap fieldGeometry documents for hoverAnim.
     // Drawing `sit` with the standing offset floats the bobit a whole body above his branch.
@@ -66,11 +67,11 @@ async function sheet(page, theme) {
       // A standing bobit at the same scale: the joke only works if the cannon is bigger
       // than the person it fires.
       const pose = ALL_ANIMATIONS.standstill.frame(0.2);
-      drawShadow(c, bx + 62, by, 16 * 0.2);
+      drawShadow(c, bx + 62, by, 16 * 0.2, extras.SHADOW_INK);
       c.save();
       c.translate(bx + 62, by - pelvisOffset('standstill') * 0.2);
       c.scale(0.2, 0.2);
-      draw(c, computePose(pose, CFG, { x: 0, y: 0 }), CFG, { color: figColor(0, isDark) });
+      draw(c, computePose(pose, CFG, { x: 0, y: 0 }), CFG, { color: figColor(0, isDark), rim: 1, scale: 0.2, dpr: 2 });
       c.restore();
       c.fillStyle = label;
       c.font = '12px ui-monospace, monospace';
@@ -105,18 +106,18 @@ async function sheet(page, theme) {
       const bx = 800, by = 120;
       props.drawTree(c, bx, by, 0.2, 1, body);
       const stand = ALL_ANIMATIONS.standstill.frame(0.2);
-      drawShadow(c, bx - 64, by, 16 * 0.2);
+      drawShadow(c, bx - 64, by, 16 * 0.2, extras.SHADOW_INK);
       c.save();
       c.translate(bx - 64, by - pelvisOffset('standstill') * 0.2);
       c.scale(0.2, 0.2);
-      draw(c, computePose(stand, CFG, { x: 0, y: 0 }), CFG, { color: figColor(0, isDark) });
+      draw(c, computePose(stand, CFG, { x: 0, y: 0 }), CFG, { color: figColor(0, isDark), rim: 1, scale: 0.2, dpr: 2 });
       c.restore();
       const [branch] = props.treeSurfaces(bx, by, 0.2);
       const seated = ALL_ANIMATIONS.sit.frame(0.3);
       c.save();
       c.translate((branch.left + branch.right) / 2, branch.y - pelvisOffset('sit') * 0.2);
       c.scale(0.2, 0.2);
-      draw(c, computePose(seated, CFG, { x: 0, y: 0 }), CFG, { color: figColor(1, isDark) });
+      draw(c, computePose(seated, CFG, { x: 0, y: 0 }), CFG, { color: figColor(1, isDark), rim: 1, scale: 0.2, dpr: 2 });
       c.restore();
       c.fillStyle = label;
       c.font = '12px ui-monospace, monospace';
@@ -134,7 +135,7 @@ async function sheet(page, theme) {
       c.save();
       c.translate((branch.left + branch.right) / 2, branch.y - pelvisOffset('sit') * s);
       c.scale(s, s);
-      draw(c, computePose(seated, CFG, { x: 0, y: 0 }), CFG, { color: figColor(1, isDark) });
+      draw(c, computePose(seated, CFG, { x: 0, y: 0 }), CFG, { color: figColor(1, isDark), rim: 2, scale: s, dpr: 2 });
       c.restore();
 
       const bandTopY = by - (96 - 6) * (s / 0.2);
@@ -155,7 +156,7 @@ async function sheet(page, theme) {
 
 async function run() {
   await mkdir(OUT, { recursive: true });
-  const browser = await chromium.launch({ args: ['--no-sandbox'] });
+  const browser = await chromium.launch({ args: ['--no-sandbox'], ...(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}) });
   const context = await browser.newContext({
     viewport: { width: 1500, height: 700 }, deviceScaleFactor: 2,
   });
