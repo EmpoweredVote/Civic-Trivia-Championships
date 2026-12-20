@@ -4,7 +4,7 @@ import { ALL_ANIMATIONS, CFG, computePose, stillJoints, stillTime } from '@empow
 import { BobitTrophyCarry } from './BobitTrophyCarry';
 import { BobitField } from './BobitField';
 import type { FieldFigure } from './fieldGeometry';
-import { setReducedMotion } from '../../test/dom-setup';
+import { setReducedMotion, drawCalls } from '../../test/dom-setup';
 import { drawn, resetDrawn } from '../../test/bobitRecorder';
 
 vi.mock('@empoweredvote/ev-ui/bobit', async (orig) => {
@@ -57,6 +57,26 @@ describe('BobitTrophyCarry — reduced motion, resize and input', () => {
     fire();
     expect(drawn.length).toBe(before + 2);
     expect(drawn.slice(-2)[1].joints).toEqual(variant('carryGrip', { hand: 'L' }));
+  });
+
+  it('resumes walking from where it stands when reduced motion is switched off', () => {
+    let nowMs = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => nowMs);
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { frames.push(cb); return frames.length; });
+    setReducedMotion(true);
+    const { container } = render(<BobitTrophyCarry darkMode={false} isMobile={false} />);
+    const canvas = container.querySelector('canvas')!;
+
+    nowMs += 10_000; // ten seconds of reduced motion
+    act(() => setReducedMotion(false));
+    const mark = drawCalls(canvas).length;
+    act(() => { frames.shift()!(nowMs); });
+
+    const xs = drawCalls(canvas).slice(mark).filter((c) => c.method === 'translate').map((c) => c.args[0] as number);
+    expect(xs.length).toBeGreaterThan(0);
+    // Centred is ~20px in jsdom (zero width); the jump would carry them ~300px right.
+    for (const x of xs) expect(x).toBeLessThan(100);
   });
 
   it('ignores Enter under reduced motion and does not promise a click', () => {

@@ -265,6 +265,18 @@ export function BobitTrophyCarry({ darkMode, isMobile }: BobitTrophyCarryProps) 
       return () => ro.disconnect();
     }
 
+    // Motion (re)starts here. If a walk is on, it resumes from where the carriers STAND: the
+    // walk origin was set at mount or the last resize, and the tick's clock would otherwise
+    // count every second spent under reduced motion as distance walked.
+    {
+      const st = stateRef.current!;
+      if (st.phase === 'walk') {
+        st.walkStartAt = performance.now();
+        st.walkStartX = st.x;
+        st.walkClock = 0;
+      }
+    }
+
     let rafId: number;
     const tick = (now: number) => {
       const st = stateRef.current!;
