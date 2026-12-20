@@ -37,7 +37,7 @@ import {
 } from './crowdLayout';
 import {
   initAgents, agentsAdvance, syncCast, rotateCast, makeRand, rescaleTo, placeReleased,
-  nearestAgent, assignPerch, assignJob, releaseJob,
+  nearestAgent, assignPerch, assignJob, releaseJob, settleMoves,
 } from './crowdAgents';
 import type { AgentState, Activity } from './crowdAgents';
 import type { Surface } from '../../components/bobits/fieldGeometry';
@@ -479,6 +479,9 @@ export function CollectionCrowd({
       { band, width: measured, greeting, frozen: false, rand: randRef.current },
       wanderCastFor(measured, band),
     );
+
+    // Nobody is left mid-walk: there is no loop to finish the journey, so he is simply there.
+    if (reducedMotion) agentsRef.current = settleMoves(agentsRef.current);
 
     if (!reducedMotion) {
       stateRef.current = crowdStep(stateRef.current, dt);

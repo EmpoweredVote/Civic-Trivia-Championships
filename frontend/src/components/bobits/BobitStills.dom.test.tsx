@@ -1,0 +1,76 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render } from '@testing-library/react';
+import { ALL_ANIMATIONS, CFG, computePose, stillJoints, stillTime } from '@empoweredvote/ev-ui/bobit';
+import { BobitTrophyCarry } from './BobitTrophyCarry';
+import { BobitField } from './BobitField';
+import type { FieldFigure } from './fieldGeometry';
+import { setReducedMotion } from '../../test/dom-setup';
+import { drawn, resetDrawn } from '../../test/bobitRecorder';
+
+vi.mock('@empoweredvote/ev-ui/bobit', async (orig) => {
+  const { wrapBobit } = await import('../../test/bobitRecorder');
+  return wrapBobit(await orig<typeof import('@empoweredvote/ev-ui/bobit')>());
+});
+
+/**
+ * Under prefers-reduced-motion nothing moves: each figure is drawn ONCE in its move's still
+ * pose (the frame chosen to show the action), and no animation frame is requested.
+ */
+const ORIGIN = { x: 0, y: 0 };
+const variant = (move: string, vars: Record<string, unknown>) =>
+  computePose(ALL_ANIMATIONS[move].frame(stillTime(move)!, vars as never), CFG, ORIGIN);
+
+beforeEach(() => resetDrawn());
+
+describe('BobitTrophyCarry — reduced motion', () => {
+  it('draws both carriers in the carryGrip still, each with its own hand, and asks for no frames', () => {
+    setReducedMotion(true);
+    const raf = vi.spyOn(window, 'requestAnimationFrame');
+    render(<BobitTrophyCarry darkMode={false} isMobile={false} />);
+
+    expect(raf).not.toHaveBeenCalled();
+    expect(drawn).toHaveLength(2);
+    const [rear, lead] = drawn;
+    expect(rear.joints).toEqual(variant('carryGrip', { hand: 'R' }));
+    expect(lead.joints).toEqual(variant('carryGrip', { hand: 'L' }));
+  });
+});
+
+describe('BobitField — reduced motion', () => {
+  const fig = (over: Partial<FieldFigure>): FieldFigure => ({
+    id: 'a', x: 40, groundY: 80, scale: 0.3, color: '#007D99', anim: 'stroll', phase: 3.7,
+    ...over,
+  } as FieldFigure);
+
+  it('draws each figure in its own move\'s still pose, ignoring its animation phase', () => {
+    setReducedMotion(true);
+    const raf = vi.spyOn(window, 'requestAnimationFrame');
+    render(
+      <BobitField
+        height={100}
+        crowd
+        figures={[fig({ id: 'a', anim: 'stroll' }), fig({ id: 'b', anim: 'cheer', x: 90 })]}
+      />,
+    );
+
+    expect(raf).not.toHaveBeenCalled();
+    expect(drawn).toHaveLength(2);
+    const joints = drawn.map((d) => d.joints);
+    expect(joints).toContainEqual(stillJoints('stroll', CFG, ORIGIN));
+    expect(joints).toContainEqual(stillJoints('cheer', CFG, ORIGIN));
+  });
+
+  it('keeps pose variants, and hands animated props the still time', () => {
+    setReducedMotion(true);
+    render(
+      <BobitField
+        height={100}
+        crowd
+        figures={[fig({ id: 'a', anim: 'highfive', vars: { hand: 'L' } }), fig({ id: 'b', anim: 'paddleball', x: 90 })]}
+      />,
+    );
+    expect(drawn.map((d) => d.joints)).toContainEqual(variant('highfive', { hand: 'L' }));
+    const paddle = drawn.find((d) => d.opts.paddle);
+    expect(paddle?.opts.time).toBe(stillTime('paddleball'));
+  });
+});

@@ -553,6 +553,33 @@ export function rescaleTo(state: AgentState, fromWidth: number, toWidth: number)
   return out;
 }
 
+/**
+ * Reduced motion: put every walking agent at the end of its walk.
+ *
+ * Nothing advances `moveT` under reduced motion, so a bobit sent between the stage and the
+ * ranks would otherwise stand where he set off, drawn in a stroll pose that goes nowhere
+ * forever. Lands exactly where `agentsAdvance` would land him at the end of an ordinary move
+ * (no perch or job exists to hand him on to, because neither is ever assigned in this mode).
+ * Returns the SAME reference when nobody is walking.
+ */
+export function settleMoves(state: AgentState): AgentState {
+  let out: AgentState | null = null;
+  for (const id of Object.keys(state)) {
+    const a = state[id];
+    if (a.activity !== 'moving') continue;
+    out ??= { ...state };
+    out[id] = {
+      ...a,
+      x: a.targetX,
+      depth: a.targetDepth,
+      activity: a.targetDepth >= 1 ? 'rank' : 'wander',
+      moveT: a.moveDur,
+      t: 0,
+    };
+  }
+  return out ?? state;
+}
+
 /** Which rig animation an agent plays from its own activity alone. */
 export function agentAnim(a: Agent): string {
   if (a.activity === 'perch') return 'sit';

@@ -1,7 +1,16 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { CFG, stillJoints } from '@empoweredvote/ev-ui/bobit';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { BobitCivicFactSitter } from './BobitCivicFactSitter';
 import { setReducedMotion, drawCalls } from '../../test/dom-setup';
+import { drawn, resetDrawn } from '../../test/bobitRecorder';
+
+vi.mock('@empoweredvote/ev-ui/bobit', async (orig) => {
+  const { wrapBobit } = await import('../../test/bobitRecorder');
+  return wrapBobit(await orig<typeof import('@empoweredvote/ev-ui/bobit')>());
+});
+
+beforeEach(() => resetDrawn());
 
 /**
  * WHY THIS FILE EXISTS
@@ -165,5 +174,17 @@ describe('BobitCivicFactSitter — dismissal wiring', () => {
 
     fireEvent.keyDown(document, { key: 'Escape' });
     fireEvent.mouseDown(document.body);
+  });
+});
+
+describe('BobitCivicFactSitter — reduced-motion still pose', () => {
+  it("draws the reader once in the read move's still pose and requests no frames", () => {
+    setReducedMotion(true);
+    const raf = vi.spyOn(window, 'requestAnimationFrame');
+    render(<BobitCivicFactSitter darkMode={false} />);
+
+    expect(raf).not.toHaveBeenCalled();
+    expect(drawn).toHaveLength(1);
+    expect(drawn[0].joints).toEqual(stillJoints('read', CFG, { x: 0, y: 0 }));
   });
 });

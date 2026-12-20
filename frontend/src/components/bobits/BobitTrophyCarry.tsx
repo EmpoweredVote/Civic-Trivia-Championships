@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import {
-  ALL_ANIMATIONS, ANIMATIONS, CFG, computePose, draw, drawShadow, heaveBend,
+  ALL_ANIMATIONS, ANIMATIONS, CFG, computePose, draw, drawShadow, heaveBend, stillTime,
 } from '@empoweredvote/ev-ui/bobit';
 import type { Pose } from '@empoweredvote/ev-ui/bobit';
 import { drawTrophy, figColor, SHADOW_INK } from './rigExtras';
@@ -145,8 +145,11 @@ export function BobitTrophyCarry({ darkMode, isMobile }: BobitTrophyCarryProps) 
         const gaitClock = st.walkClock * gaitRate;
         // Each carrier grips with the arm facing the other: rear is on the left so it reaches
         // right, lead is on the right so it reaches left. The outer arm hangs.
+        // The rear carrier trails the lead by a stride offset while walking; a still has no
+        // stride to offset, so both stand at the still frame.
+        const rearLag = animate ? 0.16 : 0;
         leadPose = ALL_ANIMATIONS.carryGrip.frame(gaitClock, { hand: 'L' });
-        rearPose = ALL_ANIMATIONS.carryGrip.frame(gaitClock + 0.16, { hand: 'R' });
+        rearPose = ALL_ANIMATIONS.carryGrip.frame(gaitClock + rearLag, { hand: 'R' });
       } else if (st.phase === 'lowering') {
         leadPose = rearPose = ANIMATIONS.heave.frame(st.phaseT);
       } else if (st.phase === 'rising1') {
@@ -207,7 +210,7 @@ export function BobitTrophyCarry({ darkMode, isMobile }: BobitTrophyCarryProps) 
         drawTrophy(ctx!, trophyX, trophyY, scale * TROPHY_SIZE_MULT);
       }
 
-      canvas!.style.cursor = st.phase === 'walk' ? 'pointer' : 'default';
+      canvas!.style.cursor = animate && st.phase === 'walk' ? 'pointer' : 'default';
     }
 
     function nextPhase(p: Phase): Phase {
@@ -230,12 +233,14 @@ export function BobitTrophyCarry({ darkMode, isMobile }: BobitTrophyCarryProps) 
     }
 
     if (!animate) {
-      // No walk cycle to freeze mid-stride into something legible — instead show the resting
-      // tableau (trophy already set down, figures standing calm) centered on screen, since the
-      // default state otherwise starts off-screen mid-entrance and would render nothing at all.
+      // Nothing moves: both carriers stand in the carryGrip still (the frame the product owner
+      // picked to show the carry), the trophy in their hands, centred on screen. The default
+      // state otherwise starts off-screen mid-entrance and would render nothing at all. This
+      // is a walking figure placed at its destination, not frozen mid-stride.
       const st = stateRef.current!;
-      st.phase = 'rising1';
-      st.phaseT = RISE_DUR;
+      st.phase = 'walk';
+      st.entering = false;
+      st.walkClock = stillTime('carryGrip') ?? 0;
       st.x = widthRef.current / 2 + gap / 2;
       render();
       return () => ro.disconnect();
@@ -304,7 +309,8 @@ export function BobitTrophyCarry({ darkMode, isMobile }: BobitTrophyCarryProps) 
   const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const st = stateRef.current;
     const canvas = canvasRef.current;
-    if (!st || !canvas || st.phase !== 'walk') return;
+    // No phase sequence runs under reduced motion, so a click has nothing to start.
+    if (!animate || !st || !canvas || st.phase !== 'walk') return;
     const rect = canvas.getBoundingClientRect();
     const cx = e.clientX - rect.left;
     const cy = e.clientY - rect.top;
