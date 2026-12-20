@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { CFG, stillJoints } from '@empoweredvote/ev-ui/bobit';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { BobitCivicFactSitter } from './BobitCivicFactSitter';
@@ -11,6 +11,8 @@ vi.mock('@empoweredvote/ev-ui/bobit', async (orig) => {
 });
 
 beforeEach(() => resetDrawn());
+// Spies on performance.now / rAF / ResizeObserver must not leak into the next test.
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 /**
  * WHY THIS FILE EXISTS

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, screen, act } from '@testing-library/react';
 import { ALL_ANIMATIONS, CFG, computePose, stillJoints, stillTime } from '@empoweredvote/ev-ui/bobit';
 import { BobitTrophyCarry } from './BobitTrophyCarry';
@@ -21,6 +21,8 @@ const variant = (move: string, vars: Record<string, unknown>) =>
   computePose(ALL_ANIMATIONS[move].frame(stillTime(move)!, vars as never), CFG, ORIGIN);
 
 beforeEach(() => resetDrawn());
+// Spies on performance.now / rAF / ResizeObserver must not leak into the next test.
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 /** A ResizeObserver whose callbacks the test fires by hand, as a browser does after observe(). */
 function stubFiringResizeObserver(): () => void {

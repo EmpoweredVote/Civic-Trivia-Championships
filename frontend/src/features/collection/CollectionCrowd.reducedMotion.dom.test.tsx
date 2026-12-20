@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render } from '@testing-library/react';
 import { CFG, stillJoints } from '@empoweredvote/ev-ui/bobit';
 import { CollectionCrowd } from './CollectionCrowd';
@@ -22,6 +22,8 @@ const ORIGIN = { x: 0, y: 0 };
 const MARGIN = { width: 320, height: 700 };
 
 beforeEach(() => resetDrawn());
+// Spies on performance.now / rAF / ResizeObserver must not leak into the next test.
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('CollectionCrowd — reduced motion still poses', () => {
   it('draws an earned bobit in a still pose and requests no animation frames', () => {
