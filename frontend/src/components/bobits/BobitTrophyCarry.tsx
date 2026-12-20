@@ -338,7 +338,7 @@ export function BobitTrophyCarry({ darkMode, isMobile }: BobitTrophyCarryProps) 
         ref={canvasRef}
         onClick={handleClick}
         role="button"
-        aria-label="Two Bobbits carrying the championship trophy — click to say hello"
+        aria-label="Two Bobits carrying the championship trophy — click to say hello"
         tabIndex={0}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {

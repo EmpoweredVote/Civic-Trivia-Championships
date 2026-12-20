@@ -35,7 +35,7 @@ const bubble = (container: HTMLElement): HTMLElement => {
 
 const isOpen = (container: HTMLElement): boolean => bubble(container).style.opacity === '1';
 
-const reader = (): HTMLElement => screen.getByRole('img', { name: /Bobbit sitting on the divider/i });
+const reader = (): HTMLElement => screen.getByRole('img', { name: /Bobit sitting on the divider/i });
 
 describe('BobitCivicFactSitter — reduced motion', () => {
   it('opens the bubble on click when prefers-reduced-motion is set', () => {

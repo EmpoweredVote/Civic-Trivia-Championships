@@ -344,7 +344,7 @@ export function BobitCivicFactSitter({ darkMode }: BobitCivicFactSitterProps) {
         ref={canvasRef}
         tabIndex={0}
         role="img"
-        aria-label="A Bobbit sitting on the divider, reading — activate to hear a civic fact"
+        aria-label="A Bobit sitting on the divider, reading — activate to hear a civic fact"
         aria-describedby={factId}
         onFocus={onEnter}
         onBlur={onLeave}
