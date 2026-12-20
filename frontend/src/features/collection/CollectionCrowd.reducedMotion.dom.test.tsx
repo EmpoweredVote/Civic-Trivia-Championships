@@ -3,7 +3,7 @@ import { render } from '@testing-library/react';
 import { CFG, stillJoints } from '@empoweredvote/ev-ui/bobit';
 import { CollectionCrowd } from './CollectionCrowd';
 import { bandFor } from './crowdLayout';
-import { initAgents, makeRand, settleMoves, startMove } from './crowdAgents';
+import { assignPerch, initAgents, makeRand, settleMoves, startMove } from './crowdAgents';
 import { setReducedMotion } from '../../test/dom-setup';
 import { drawn, resetDrawn } from '../../test/bobitRecorder';
 
@@ -45,6 +45,27 @@ describe('CollectionCrowd — reduced motion still poses', () => {
   });
 });
 
+describe('CollectionCrowd — theme change under reduced motion', () => {
+  it('repaints the band in the new colours', () => {
+    setReducedMotion(true);
+    const answered = { questionId: 'rm-t1', correct: true, streak: 1 };
+    const props = {
+      slug: 'rm-theme', isMobile: false, finished5of5: false, lastAnswer: null,
+      leftMargin: MARGIN, rightMargin: MARGIN,
+    };
+    const utils = render(<CollectionCrowd {...props} darkMode={false} />);
+    utils.rerender(
+      <CollectionCrowd {...props} lastAnswer={answered} darkMode={false} />,
+    );
+    const before = drawn.length;
+    utils.rerender(
+      <CollectionCrowd {...props} lastAnswer={answered} darkMode />,
+    );
+    expect(drawn.length).toBeGreaterThan(before);
+    expect(drawn[drawn.length - 1].opts.color).not.toBe(drawn[before - 1].opts.color);
+  });
+});
+
 describe('settleMoves — a walking bobit is placed at his destination', () => {
   const opts = {
     band: bandFor(false), width: 1000, greeting: new Set<string>(), frozen: false,
@@ -67,5 +88,14 @@ describe('settleMoves — a walking bobit is placed at his destination', () => {
   it('returns the same state when nobody is walking', () => {
     const born = initAgents(['a'], opts);
     expect(settleMoves(born)).toBe(born);
+  });
+
+  it('drops a perch or job claim, so the seat is not held for good', () => {
+    const born = initAgents(['a'], opts);
+    const walking = { a: { ...startMove(born.a, 500, 0.4, opts), perchId: 'branch' } };
+    const settled = settleMoves(walking);
+    expect(settled.a.perchId).toBeUndefined();
+    const after = assignPerch(settled, [{ id: 'branch', left: 480, right: 520, y: 40 }], opts);
+    expect(after.a.perchId).toBe('branch');
   });
 });

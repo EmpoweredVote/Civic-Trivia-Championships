@@ -222,6 +222,8 @@ export function CollectionCrowd({
    */
   const [repaintKey, setRepaintKey] = useState(0);
   const repaint = useCallback(() => setRepaintKey(k => k + 1), []);
+  // A theme change recolours every figure, and a static band has no frame to carry it.
+  useEffect(() => { repaint(); }, [darkMode, repaint]);
 
   // Signed in: progress lives on the account. Signed out: it lives in this browser, exactly
   // as it has since Stage 3. Keyed on the user id rather than merely on truthiness, so

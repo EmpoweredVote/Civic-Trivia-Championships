@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render } from '@testing-library/react';
+import { render, fireEvent, screen, act } from '@testing-library/react';
 import { ALL_ANIMATIONS, CFG, computePose, stillJoints, stillTime } from '@empoweredvote/ev-ui/bobit';
 import { BobitTrophyCarry } from './BobitTrophyCarry';
 import { BobitField } from './BobitField';
@@ -22,6 +22,18 @@ const variant = (move: string, vars: Record<string, unknown>) =>
 
 beforeEach(() => resetDrawn());
 
+/** A ResizeObserver whose callbacks the test fires by hand, as a browser does after observe(). */
+function stubFiringResizeObserver(): () => void {
+  const cbs: Array<() => void> = [];
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(cb: () => void) { cbs.push(cb); }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  });
+  return () => act(() => { cbs.forEach((cb) => cb()); });
+}
+
 describe('BobitTrophyCarry — reduced motion', () => {
   it('draws both carriers in the carryGrip still, each with its own hand, and asks for no frames', () => {
     setReducedMotion(true);
@@ -33,6 +45,29 @@ describe('BobitTrophyCarry — reduced motion', () => {
     const [rear, lead] = drawn;
     expect(rear.joints).toEqual(variant('carryGrip', { hand: 'R' }));
     expect(lead.joints).toEqual(variant('carryGrip', { hand: 'L' }));
+  });
+});
+
+describe('BobitTrophyCarry — reduced motion, resize and input', () => {
+  it('repaints the still after a resize (a canvas resize clears it)', () => {
+    setReducedMotion(true);
+    const fire = stubFiringResizeObserver();
+    render(<BobitTrophyCarry darkMode={false} isMobile={false} />);
+    const before = drawn.length;
+    fire();
+    expect(drawn.length).toBe(before + 2);
+    expect(drawn.slice(-2)[1].joints).toEqual(variant('carryGrip', { hand: 'L' }));
+  });
+
+  it('ignores Enter under reduced motion and does not promise a click', () => {
+    setReducedMotion(true);
+    render(<BobitTrophyCarry darkMode={false} isMobile={false} />);
+    const btn = screen.getByRole('button');
+    expect(btn.getAttribute('aria-label')).not.toMatch(/click/i);
+    expect(btn.getAttribute('aria-label')).toMatch(/Bobits carrying/);
+    const before = drawn.length;
+    fireEvent.keyDown(btn, { key: 'Enter' });
+    expect(drawn.length).toBe(before);
   });
 });
 

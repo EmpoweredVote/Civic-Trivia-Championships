@@ -575,6 +575,14 @@ export function settleMoves(state: AgentState): AgentState {
       activity: a.targetDepth >= 1 ? 'rank' : 'wander',
       moveT: a.moveDur,
       t: 0,
+      // A walk already under way when reduced motion came on may have been heading for a perch
+      // or a job. Neither can be honoured without a loop, and a claim left set would hold the
+      // seat for good once motion resumes (`assignPerch` skips and counts it).
+      perchId: undefined,
+      perchT: undefined,
+      jobId: undefined,
+      jobRole: undefined,
+      jobT: undefined,
     };
   }
   return out ?? state;

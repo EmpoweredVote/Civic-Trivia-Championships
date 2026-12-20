@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { CFG, stillJoints } from '@empoweredvote/ev-ui/bobit';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { BobitCivicFactSitter } from './BobitCivicFactSitter';
 import { setReducedMotion, drawCalls } from '../../test/dom-setup';
 import { drawn, resetDrawn } from '../../test/bobitRecorder';
@@ -186,5 +186,23 @@ describe('BobitCivicFactSitter — reduced-motion still pose', () => {
     expect(raf).not.toHaveBeenCalled();
     expect(drawn).toHaveLength(1);
     expect(drawn[0].joints).toEqual(stillJoints('read', CFG, { x: 0, y: 0 }));
+  });
+});
+
+describe('BobitCivicFactSitter — reduced motion, resize', () => {
+  it('repaints the still after a resize (a canvas resize clears it)', () => {
+    setReducedMotion(true);
+    const cbs: Array<() => void> = [];
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(cb: () => void) { cbs.push(cb); }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    });
+    render(<BobitCivicFactSitter darkMode={false} />);
+    const before = drawn.length;
+    act(() => { cbs.forEach((cb) => cb()); });
+    expect(drawn.length).toBe(before + 1);
+    expect(drawn[drawn.length - 1].joints).toEqual(stillJoints('read', CFG, { x: 0, y: 0 }));
   });
 });

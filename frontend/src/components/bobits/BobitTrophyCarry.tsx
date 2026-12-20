@@ -95,7 +95,14 @@ export function BobitTrophyCarry({ darkMode, isMobile }: BobitTrophyCarryProps) 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     resize();
-    const ro = new ResizeObserver(resize);
+    // Resizing a canvas clears it, and a browser fires the observer once after observe(). With
+    // no loop to redraw, the still is re-centred and repainted here.
+    const ro = new ResizeObserver(() => {
+      resize();
+      if (animate || !stateRef.current) return;
+      placeStill();
+      render();
+    });
     ro.observe(canvas);
 
     const entryOffset = gap + 70;
@@ -232,16 +239,28 @@ export function BobitTrophyCarry({ darkMode, isMobile }: BobitTrophyCarryProps) 
       }
     }
 
+    /**
+     * Both carriers walk-posed at the still frame, centred. The walk origin is set so that if
+     * motion is switched back on the gait resumes from HERE rather than jumping to wherever the
+     * mount-time origin would put them.
+     */
+    function placeStill() {
+      const st = stateRef.current!;
+      const stillT = stillTime('carryGrip') ?? 0;
+      st.phase = 'walk';
+      st.entering = false;
+      st.walkClock = stillT;
+      st.x = widthRef.current / 2 + gap / 2;
+      st.walkStartAt = performance.now() - stillT * 1000;
+      st.walkStartX = st.x - speed * stillT;
+    }
+
     if (!animate) {
       // Nothing moves: both carriers stand in the carryGrip still (the frame the product owner
       // picked to show the carry), the trophy in their hands, centred on screen. The default
       // state otherwise starts off-screen mid-entrance and would render nothing at all. This
       // is a walking figure placed at its destination, not frozen mid-stride.
-      const st = stateRef.current!;
-      st.phase = 'walk';
-      st.entering = false;
-      st.walkClock = stillTime('carryGrip') ?? 0;
-      st.x = widthRef.current / 2 + gap / 2;
+      placeStill();
       render();
       return () => ro.disconnect();
     }
@@ -344,14 +363,16 @@ export function BobitTrophyCarry({ darkMode, isMobile }: BobitTrophyCarryProps) 
         ref={canvasRef}
         onClick={handleClick}
         role="button"
-        aria-label="Two Bobits carrying the championship trophy — click to say hello"
+        aria-label={animate
+          ? 'Two Bobits carrying the championship trophy — click to say hello'
+          : 'Two Bobits carrying the championship trophy'}
         tabIndex={0}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             // role="button" must swallow Space, otherwise the browser scrolls the page too.
             e.preventDefault();
             const st = stateRef.current;
-            if (st && st.phase === 'walk') { st.phase = 'lowering'; st.phaseStartAt = performance.now(); st.phaseT = 0; }
+            if (animate && st && st.phase === 'walk') { st.phase = 'lowering'; st.phaseStartAt = performance.now(); st.phaseT = 0; }
           }
         }}
         style={{ display: 'block', width: '100%', height }}

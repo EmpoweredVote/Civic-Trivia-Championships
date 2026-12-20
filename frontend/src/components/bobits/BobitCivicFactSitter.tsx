@@ -169,7 +169,12 @@ export function BobitCivicFactSitter({ darkMode }: BobitCivicFactSitterProps) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     resize();
-    const ro = new ResizeObserver(resize);
+    // Resizing a canvas clears it, and a browser fires the observer once after observe(). With
+    // no loop to redraw, the still has to be repainted here or it is wiped within a frame.
+    const ro = new ResizeObserver(() => {
+      resize();
+      if (!animate) repaintRef.current?.();
+    });
     ro.observe(canvas);
 
     const seatY = height - legClearance;
