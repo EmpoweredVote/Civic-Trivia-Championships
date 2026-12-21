@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
 import {
-  ALL_ANIMATIONS, CFG, computePose, createLayer, draw, drawShadow, drawSmoke,
+  ALL_ANIMATIONS, CFG, computePose, createLayer, draw, drawShadow, drawSmoke, stillTime,
 } from '@empoweredvote/ev-ui/bobit';
 import type { DrawOpts, Pose } from '@empoweredvote/ev-ui/bobit';
 import {
@@ -219,10 +219,17 @@ export function BobitField({
       const anim = ALL_ANIMATIONS[animKey] || ALL_ANIMATIONS[f.anim];
       if (!anim) return null;
 
-      const pose = anim.frame(greeting ? gclock : t + (f.phase || 0), f.vars);
+      // Reduced motion: the move's still pose, whatever the clock or the figure's phase says.
+      // A move the engine has no still for keeps the frame it was frozen on before (phase only).
+      const still = prefersReducedMotion ? stillTime(animKey) : null;
+      const poseT = prefersReducedMotion
+        ? (still ?? (f.phase || 0))
+        : (greeting ? gclock : t + (f.phase || 0));
+      const pose = anim.frame(poseT, f.vars);
       const opts: DrawOpts = {
         color: f.color,
-        time: t,
+        // Animated props (swirl, paddle) take the still time so the prop matches the pose.
+        time: prefersReducedMotion ? (still ?? 0) : t,
         ...(anim.book ? { book: true } : {}),
         ...(anim.swirl ? { swirl: true } : {}),
         ...(anim.laptop ? { laptop: true } : {}),
@@ -510,7 +517,7 @@ export function BobitField({
       ro?.disconnect();
       cancelAnimationFrame(rafId);
     };
-  }, [height, running, interactive, repaintKey, crowd]);
+  }, [height, running, prefersReducedMotion, interactive, repaintKey, crowd]);
 
   // ── pointer wiring ────────────────────────────────────────────────────────────────────
   useEffect(() => {
