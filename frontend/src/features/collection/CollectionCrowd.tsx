@@ -37,7 +37,7 @@ import {
 } from './crowdLayout';
 import {
   initAgents, agentsAdvance, syncCast, rotateCast, makeRand, rescaleTo, placeReleased,
-  nearestAgent, assignPerch, assignJob, releaseJob,
+  nearestAgent, assignPerch, assignJob, releaseJob, settleMoves,
 } from './crowdAgents';
 import type { AgentState, Activity } from './crowdAgents';
 import type { Surface } from '../../components/bobits/fieldGeometry';
@@ -222,6 +222,8 @@ export function CollectionCrowd({
    */
   const [repaintKey, setRepaintKey] = useState(0);
   const repaint = useCallback(() => setRepaintKey(k => k + 1), []);
+  // A theme change recolours every figure, and a static band has no frame to carry it.
+  useEffect(() => { repaint(); }, [darkMode, repaint]);
 
   // Signed in: progress lives on the account. Signed out: it lives in this browser, exactly
   // as it has since Stage 3. Keyed on the user id rather than merely on truthiness, so
@@ -479,6 +481,9 @@ export function CollectionCrowd({
       { band, width: measured, greeting, frozen: false, rand: randRef.current },
       wanderCastFor(measured, band),
     );
+
+    // Nobody is left mid-walk: there is no loop to finish the journey, so he is simply there.
+    if (reducedMotion) agentsRef.current = settleMoves(agentsRef.current);
 
     if (!reducedMotion) {
       stateRef.current = crowdStep(stateRef.current, dt);

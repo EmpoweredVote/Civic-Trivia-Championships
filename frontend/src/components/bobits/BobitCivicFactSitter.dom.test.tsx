@@ -1,7 +1,18 @@
-import { describe, it, expect } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { CFG, stillJoints } from '@empoweredvote/ev-ui/bobit';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { BobitCivicFactSitter } from './BobitCivicFactSitter';
 import { setReducedMotion, drawCalls } from '../../test/dom-setup';
+import { drawn, resetDrawn } from '../../test/bobitRecorder';
+
+vi.mock('@empoweredvote/ev-ui/bobit', async (orig) => {
+  const { wrapBobit } = await import('../../test/bobitRecorder');
+  return wrapBobit(await orig<typeof import('@empoweredvote/ev-ui/bobit')>());
+});
+
+beforeEach(() => resetDrawn());
+// Spies on performance.now / rAF / ResizeObserver must not leak into the next test.
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 /**
  * WHY THIS FILE EXISTS
@@ -35,7 +46,7 @@ const bubble = (container: HTMLElement): HTMLElement => {
 
 const isOpen = (container: HTMLElement): boolean => bubble(container).style.opacity === '1';
 
-const reader = (): HTMLElement => screen.getByRole('img', { name: /Bobbit sitting on the divider/i });
+const reader = (): HTMLElement => screen.getByRole('img', { name: /Bobit sitting on the divider/i });
 
 describe('BobitCivicFactSitter — reduced motion', () => {
   it('opens the bubble on click when prefers-reduced-motion is set', () => {
@@ -165,5 +176,35 @@ describe('BobitCivicFactSitter — dismissal wiring', () => {
 
     fireEvent.keyDown(document, { key: 'Escape' });
     fireEvent.mouseDown(document.body);
+  });
+});
+
+describe('BobitCivicFactSitter — reduced-motion still pose', () => {
+  it("draws the reader once in the read move's still pose and requests no frames", () => {
+    setReducedMotion(true);
+    const raf = vi.spyOn(window, 'requestAnimationFrame');
+    render(<BobitCivicFactSitter darkMode={false} />);
+
+    expect(raf).not.toHaveBeenCalled();
+    expect(drawn).toHaveLength(1);
+    expect(drawn[0].joints).toEqual(stillJoints('read', CFG, { x: 0, y: 0 }));
+  });
+});
+
+describe('BobitCivicFactSitter — reduced motion, resize', () => {
+  it('repaints the still after a resize (a canvas resize clears it)', () => {
+    setReducedMotion(true);
+    const cbs: Array<() => void> = [];
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(cb: () => void) { cbs.push(cb); }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    });
+    render(<BobitCivicFactSitter darkMode={false} />);
+    const before = drawn.length;
+    act(() => { cbs.forEach((cb) => cb()); });
+    expect(drawn.length).toBe(before + 1);
+    expect(drawn[drawn.length - 1].joints).toEqual(stillJoints('read', CFG, { x: 0, y: 0 }));
   });
 });

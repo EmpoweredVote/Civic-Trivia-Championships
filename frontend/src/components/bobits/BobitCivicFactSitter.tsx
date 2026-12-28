@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { ANIMATIONS, CFG, computePose, draw, drawShadow, REST } from '@empoweredvote/ev-ui/bobit';
+import { ANIMATIONS, CFG, computePose, draw, drawShadow, REST, stillTime } from '@empoweredvote/ev-ui/bobit';
 import type { Pose } from '@empoweredvote/ev-ui/bobit';
 import { figColor, quizCardProp, SHADOW_INK } from './rigExtras';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -169,7 +169,12 @@ export function BobitCivicFactSitter({ darkMode }: BobitCivicFactSitterProps) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     resize();
-    const ro = new ResizeObserver(resize);
+    // Resizing a canvas clears it, and a browser fires the observer once after observe(). With
+    // no loop to redraw, the still has to be repainted here or it is wiped within a frame.
+    const ro = new ResizeObserver(() => {
+      resize();
+      if (!animate) repaintRef.current?.();
+    });
     ro.observe(canvas);
 
     const seatY = height - legClearance;
@@ -193,13 +198,16 @@ export function BobitCivicFactSitter({ darkMode }: BobitCivicFactSitterProps) {
 
     // Exposed so a click/dismiss outside this effect (reduced motion has no rAF loop to redraw
     // on its own) can repaint immediately after settling the reducer.
-    repaintRef.current = () => render(stateRef.current, 0);
+    // The reader's still frame, not t = 0: reduced motion draws the pose the product owner chose
+    // for `read`, and the book/lap poses that derive from the clock take the same instant.
+    const stillT = stillTime('read') ?? 0;
+    repaintRef.current = () => render(stateRef.current, stillT);
 
     if (!animate) {
       // No loop running to catch a later phase change, so this single frame must reflect
       // whatever stateRef.current already is (e.g. reduced motion switched on mid-hold)
       // rather than assume the idle read pose.
-      render(stateRef.current, 0);
+      render(stateRef.current, stillT);
       return () => {
         ro.disconnect();
         repaintRef.current = null;
@@ -344,7 +352,7 @@ export function BobitCivicFactSitter({ darkMode }: BobitCivicFactSitterProps) {
         ref={canvasRef}
         tabIndex={0}
         role="img"
-        aria-label="A Bobbit sitting on the divider, reading — activate to hear a civic fact"
+        aria-label="A Bobit sitting on the divider, reading — activate to hear a civic fact"
         aria-describedby={factId}
         onFocus={onEnter}
         onBlur={onLeave}
